@@ -91,27 +91,30 @@
   notes: owner plus code-reviewer; no spec, contract, gates or status.md
 
 # POC mode (workflows/poc.md): still through the orchestrator, which routes the idea to one
-# cheap specialist (two at most), with no spec, gates, reviews or docs. Compare cost with the cases above.
+# cheap specialist (two at most), with no spec, gates or reviews, and always closes with one
+# tech-writer call for the POC record (poc/<slug>/README.md). max_calls counts that call.
+# Compare cost with the cases above.
 
 - id: poc-website-idea
   request: "POC: a landing page for a coffee subscription with a pricing table and a signup form"
   poc: true
-  must_invoke: [frontend-dev]
-  must_not_invoke: [product-manager, architect, ui-designer, qa-tester, code-reviewer, security-reviewer, tech-writer]
-  max_calls: 1
-  notes: code under poc/<slug>/, fake data, one smoke command run and reported
+  must_invoke: [frontend-dev, tech-writer]
+  must_not_invoke: [product-manager, architect, ui-designer, qa-tester, code-reviewer, security-reviewer]
+  max_calls: 2
+  notes: code under poc/<slug>/, fake data, one smoke command run and reported; record in poc/<slug>/README.md
 
 - id: poc-api-idea
   request: "POC: an endpoint that returns a QR code PNG for any URL passed as a query parameter"
   poc: true
-  must_invoke: [backend-dev]
-  must_not_invoke: [product-manager, architect, ui-designer, frontend-dev, qa-tester, code-reviewer, security-reviewer, tech-writer]
-  max_calls: 1
-  notes: code under poc/<slug>/, one smoke command run and reported; no spec, tests suite or docs
+  must_invoke: [backend-dev, tech-writer]
+  must_not_invoke: [product-manager, architect, ui-designer, frontend-dev, qa-tester, code-reviewer, security-reviewer]
+  max_calls: 2
+  notes: code under poc/<slug>/, one smoke command run and reported; no spec or test suite; record in poc/<slug>/README.md
 
 - id: poc-fullstack-idea
   request: "POC: a page where the user drops a CSV file and sees a line chart of its first numeric column"
   poc: true
-  must_not_invoke: [product-manager, architect, ui-designer, qa-tester, code-reviewer, security-reviewer, tech-writer]
-  max_calls: 2
-  notes: ideally frontend-dev alone (parsing in the browser); backend-dev second only if needed, never in parallel
+  must_invoke: [tech-writer]
+  must_not_invoke: [product-manager, architect, ui-designer, qa-tester, code-reviewer, security-reviewer]
+  max_calls: 3
+  notes: record last; ideally frontend-dev alone (parsing in the browser); backend-dev second only if needed, never in parallel

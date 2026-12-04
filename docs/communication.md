@@ -169,7 +169,7 @@ The diagram shows the **standard** tier. A **trivial** bug takes 3 calls (owner 
 
 ## 6. POC mode
 
-`--poc` (or `poc: true` in an eval case) is a mode the orchestrator receives in its prompt (`Mode: poc`), not a separate agent. It reads `workflows/poc.md`, skips sizing, `status.md`, gates and reviews, and routes the idea to one implementer. Settings come from `workflows/poc.yaml`: `haiku` everywhere, only implementers available, at most 2 calls (a hook denies more) and a spend cap.
+`--poc` (or `poc: true` in an eval case) is a mode the orchestrator receives in its prompt (`Mode: poc`), not a separate agent. It reads `workflows/poc.md`, skips sizing, `status.md`, gates and reviews, routes the idea to one implementer, and always closes with one `tech-writer` call that records the POC in `poc/<slug>/README.md`. Settings come from `workflows/poc.yaml`: `haiku` everywhere, only implementers available to build, at most 2 builder calls (a hook denies more), one reserved call for the writer on top, and a spend cap.
 
 ```mermaid
 sequenceDiagram
@@ -177,6 +177,7 @@ sequenceDiagram
     participant O as orchestrator (haiku, no Write/Edit)
     participant S1 as specialist picked by the idea
     participant S2 as second specialist (only if needed)
+    participant W as tech-writer (haiku, 8 turns)
 
     H->>O: Mode: poc + idea
     O->>O: route: site/page -> frontend-dev, iOS app -> mobile-dev, API/script -> backend-dev, data -> database-engineer, LLM -> ai-engineer, deploy -> devops-engineer
@@ -186,7 +187,9 @@ sequenceDiagram
         O->>S2: JSON brief with S1's artifacts
         S2-->>O: JSON report
     end
-    O->>H: at most 8 lines: what was built, proof, what was faked
+    O->>W: JSON brief {task: record, write: [poc/slug/README.md], reports: [S1, S2 reports verbatim], budget: 10}
+    W-->>O: JSON report {artifacts: [poc/slug/README.md]}
+    O->>H: at most 8 lines: what was built, proof, what was faked, verdict, record path
 ```
 
-Specialists get `shared/poc-rules.md` appended to their prompt: write only under `poc/<slug>/`, fake everything that is not the core idea, no test suite, lint or docs, run only the `done_when` command.
+Specialists get `shared/poc-rules.md` appended to their prompt: write only under `poc/<slug>/`, fake everything that is not the core idea, no test suite, lint or docs, run only the `done_when` command. The writer gets `shared/poc-record.md` instead: one file, at most 60 lines (idea, what was built, how to run it, results, learnings, verdict and next step), only facts from the reports, and written even when the idea failed or a specialist was `blocked`. The writer's call is reserved, so it never takes a builder's slot; it is skipped only when the orchestrator delegated nothing.

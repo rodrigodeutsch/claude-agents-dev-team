@@ -1,12 +1,13 @@
 # Workflow: POC (minimum cost)
 
-Used when the request says `Mode: poc`. A throwaway proof of concept answers one question: does the core idea work? Cost is the only thing to optimize; time is not. You still triage and delegate, but with none of the team's process.
+Used when the request says `Mode: poc`. A throwaway proof of concept answers one question: does the core idea work? Cost is the only thing to optimize; time is not. You still triage and delegate, but with none of the team's process. The code may die; what was tried and learned must not, so every POC ends with a short record.
 
 ## What changes from the normal flow
-- No sizing table, `status.md`, gates, spec, contract, ADR, design, reviews, test suite or docs.
+- No sizing table, `status.md`, gates, spec, contract, ADR, design, reviews, test suite or project docs.
 - You only route and report. You have no Write or Edit tool in this mode.
 - One specialist builds the idea. Two at most, one after the other, never in parallel. A hook denies calls past the cap.
-- Only implementers are available: see the routing table.
+- Then one `tech-writer` call writes the POC record. It has its own reserved call: it never takes a specialist's slot, and a second writer call is denied.
+- Only implementers and the `tech-writer` are available: see the routing table.
 
 ## Routing
 Pick the one specialist whose scope holds the core of the idea:
@@ -30,5 +31,12 @@ Same JSON brief as always (format below), with POC values:
 - `limits`: `["POC mode: no tests suite, lint, docs or refactor", "hardcode or fake everything that is not the core idea"]`.
 - `budget`: 40 or less. Omit `context`: there are no specs.
 
+## Record (always the last call)
+After the last specialist report, call `tech-writer` once, whatever the outcome: `done`, `blocked` or a failed check. A dead end is worth recording too. Skip it only when you delegated nothing (you answered with what is missing).
+- `task`: `record`. `write`: `["poc/<slug>/README.md"]`. `budget`: 10.
+- `goal`: the idea in one line, as in the build brief. `done_when`: `["poc/<slug>/README.md follows shared/poc-record.md"]`.
+- `reports`: the specialists' report objects, copied verbatim. `inputs`: their `artifacts` paths.
+- `outputs`: `[{"path":"poc/<slug>/README.md","format":"POC record per shared/poc-record.md"}]`.
+
 ## Final output
-At most 8 lines: who built it, what was built, the command that proves it and its real result (from the report's `checks`), what was faked, and what a real implementation would need. If an idea survives, the next step is the normal flow without `--poc`.
+At most 8 lines: who built it, what was built, the command that proves it and its real result (from the report's `checks`), what was faked, the verdict, and the record path `poc/<slug>/README.md`. If an idea survives, the next step is the normal flow without `--poc`.

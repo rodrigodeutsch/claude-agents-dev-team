@@ -5,7 +5,8 @@ calls), tokens and cost (from the SDK result message), and checks must_invoke,
 must_not_invoke and max_calls (total subagent calls, repeats included). Each case runs in a
 throwaway copy of the repo so runs do not write docs/runs/ into your checkout. Cases with
 `poc: true` run in POC mode (workflows/poc.yaml) whatever --mode says: still through the
-orchestrator, so must_invoke checks that it routed the idea to the right specialist.
+orchestrator, so must_invoke checks that it routed the idea to the right specialist and
+closed with the tech-writer's POC record.
 
 Pass --profile more than once to run every case under each model profile
 (config/models.yaml) and get a side-by-side table: pass rate, cost, and the subagents'

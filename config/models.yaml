@@ -9,6 +9,10 @@
 # and override single agents on top of the profile (and of workflows/poc.yaml):
 #   TEAM_MODEL_<AGENT>=opus env var (TEAM_MODEL_CODE_REVIEWER) < --model code-reviewer=opus
 #
+# POC mode (--poc) replaces the profile for the agents it uses: workflows/poc.yaml sets the
+# orchestrator, the implementers and the POC record writer (tech-writer) to haiku whatever
+# the profile says. Only TEAM_MODEL_<AGENT> and --model win over it.
+#
 # Trade-offs and estimated cost per profile: README.md, "Choosing models".
 # Compare profiles with data: python orchestration/evals.py --profile economy --profile balanced
 

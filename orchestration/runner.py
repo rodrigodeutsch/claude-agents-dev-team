@@ -11,7 +11,7 @@ from typing import Any, Callable
 
 from call_cap import CallCap
 from loader import (BASE, apply_poc, apply_profile, load_orchestrator, load_poc, load_subagents,
-                    model_overrides, poc_specialist, profile_name)
+                    model_overrides, poc_specialist, poc_writer, profile_name)
 from protocol import sdk_hooks
 
 # The subagent tool was called "Task" in older Claude Code versions.
@@ -118,8 +118,8 @@ def run_settings(mode: str, max_turns: int | None = None, max_budget_usd: float 
     Every mode, POC included, starts at the orchestrator: it is the system prompt and the
     only agent with the Agent tool. Models come from agents/*/config.yaml, then the model
     profile (config/models.yaml), then POC mode (workflows/poc.yaml), which swaps in cheap
-    settings, narrows the subagents to the implementers listed there and caps the calls,
-    and last the per-agent overrides (TEAM_MODEL_<AGENT> env vars, `models` as AGENT=MODEL).
+    settings, narrows the subagents to the implementers listed there plus the POC record
+    writer, caps the specialist calls and reserves one call for the writer, and last the per-agent overrides (TEAM_MODEL_<AGENT> env vars, `models` as AGENT=MODEL).
     """
     if mode not in MODES:
         raise ValueError(f"mode must be one of {MODES}")
@@ -128,10 +128,14 @@ def run_settings(mode: str, max_turns: int | None = None, max_budget_usd: float 
     orch = team.pop("orchestrator")
     subagents = team
     budget = max_budget_usd
+    reserved = {}
     if mode == "poc":
         poc = load_poc()
         orch = apply_poc(orch, poc["orchestrator"])
-        subagents = {n: poc_specialist(subagents[n], poc["specialist"]) for n in poc["specialists"]}
+        writer = poc["writer_agent"]
+        subagents = {**{n: poc_specialist(subagents[n], poc["specialist"]) for n in poc["specialists"]},
+                     writer: poc_writer(subagents[writer], poc["writer"])}
+        reserved = {writer: 1}
         budget = budget if budget is not None else poc["max_budget_usd"]
         if max_agent_calls is None or max_agent_calls > poc["max_agent_calls"]:
             max_agent_calls = poc["max_agent_calls"]
@@ -148,6 +152,7 @@ def run_settings(mode: str, max_turns: int | None = None, max_budget_usd: float 
         "max_turns": max_turns if max_turns is not None else orch["max_turns"],
         "max_budget_usd": budget,
         "max_agent_calls": max_agent_calls,
+        "reserved_calls": reserved,
     }
 
 
@@ -180,7 +185,7 @@ def build_options(cwd: Path = BASE, mode: str = "with-approval", max_turns: int 
     if policies:
         pre_tool.append(HookMatcher(matcher="Bash", hooks=[sdk_hook(policies)]))
     if s["max_agent_calls"] is not None:
-        pre_tool.append(HookMatcher(matcher="Agent|Task", hooks=[CallCap(s["max_agent_calls"]).sdk_hook()]))
+        pre_tool.append(HookMatcher(matcher="Agent|Task", hooks=[CallCap(s["max_agent_calls"], s["reserved_calls"]).sdk_hook()]))
     return ClaudeAgentOptions(
         system_prompt=orch["prompt"],
         agents=agents,

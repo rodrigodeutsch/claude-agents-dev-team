@@ -7,7 +7,7 @@ All agent-to-agent messages are strict JSON: one object, no prose, no code fence
 | Brief | orchestrator -> subagent, the whole `prompt` of the Agent call | `shared/delegation-brief.md` | `shared/schemas/brief.schema.json` |
 | Report | subagent -> orchestrator, its final message | `shared/output-formats.md` | `shared/schemas/report.schema.json` |
 
-Why JSON: briefs and reports are parsed by a program before a model reads them, fields can't be silently dropped, keys cost fewer tokens than labelled prose, and the same `findings` object travels from a reviewer's report into the fix-loop brief unchanged.
+Why JSON: briefs and reports are parsed by a program before a model reads them, fields can't be silently dropped, keys cost fewer tokens than labelled prose, and the same `findings` object travels from a reviewer's report into the fix-loop brief unchanged (in POC mode, whole reports travel the same way into the `tech-writer`'s record brief, as `reports`).
 
 ## Rules enforced
 

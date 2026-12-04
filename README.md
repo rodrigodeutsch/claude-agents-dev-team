@@ -62,6 +62,7 @@ Generates `.claude/agents/<name>.md` for the 12 subagents. The orchestrator is t
 
 - **Contract-first:** a frozen API contract lets front-end and back-end work in parallel without sharing context.
 - **Communication through files:** specs, contracts and `status.md` are the team's memory, not the orchestrator's context.
+- **JSON messages:** delegation briefs and subagent reports are strict JSON with schemas in `shared/schemas/`, validated by hooks at runtime (see [docs/protocol.md](docs/protocol.md)).
 - **Effort scaling:** a simple bug uses 1 to 2 agents; only a full feature uses the whole flow.
 - **Human gates** at G1 (spec) and G2 (contract and design) in `with-approval` mode.
 - **Independent review:** reviewers are read-only and do not implement fixes.

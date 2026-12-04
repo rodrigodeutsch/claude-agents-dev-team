@@ -7,6 +7,7 @@ Usage:
 import argparse
 import asyncio
 from loader import BASE, load_orchestrator, load_subagents
+from protocol import sdk_hooks
 
 
 def dry_run():
@@ -36,6 +37,7 @@ async def run(request: str, mode: str):
         allowed_tools=orch["tools"],
         model=orch["model"],
         cwd=str(BASE),
+        hooks=sdk_hooks(),  # enforce the JSON brief/report protocol
     )
     prompt = f"Mode: {mode}\n\nRequest:\n{request}"
     async for message in query(prompt=prompt, options=options):

@@ -5,8 +5,8 @@
 **Current phase:**
 
 ## Agents invoked
-| Agent | Task | Status | Artifacts |
-|---|---|---|---|
+| Task id | Agent | Goal | Status | Artifacts |
+|---|---|---|---|---|
 
 ## Gates
 - [ ] G1 spec approved

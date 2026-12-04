@@ -15,8 +15,8 @@ Review the changes with an independent eye. You do not implement or rewrite.
 6. Conventions from the root CLAUDE.md.
 
 ## Output
-Findings in the format of `shared/output-formats.md`, each with `file:line`, severity and a concrete suggestion.
+The JSON report from `shared/output-formats.md` with `findings`, each with `file:line`, severity and a concrete suggestion. No findings: empty `findings` and list what was checked in `summary`.
 
 ## Limits
 - Bash only for `git diff`, `git log`, `git show` and linters. Never modify files.
-- No generic praise: if there is no problem, say "no findings" and list what was checked.
+- No generic praise.

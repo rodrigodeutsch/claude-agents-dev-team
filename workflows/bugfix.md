@@ -7,7 +7,7 @@ Bug without a reproduction: stop and ask the human for the steps.
 ## 1. Pick a tier
 
 **Trivial** when ALL of these hold:
-- One owning agent (`backend-dev` or `frontend-dev`) and one module.
+- One owning agent (`backend-dev`, `frontend-dev` or `mobile-dev`) and one module.
 - Clear reproduction steps.
 - No change to the API contract, the schema or data.
 - Does not touch authentication, authorization or user input handling.
@@ -25,7 +25,7 @@ If any agent finds the bug is not trivial (another owner, contract, data or secu
 ## 2b. Standard: 4 to 5 calls
 
 1. `qa-tester`: writes the test that reproduces the bug and confirms it fails.
-2. Owning agent (`backend-dev` or `frontend-dev`; `database-engineer` if it is a data issue): fixes it until the test passes, without refactoring what is not part of the bug.
+2. Owning agent (`backend-dev`, `frontend-dev` or `mobile-dev`; `database-engineer` if it is a data issue): fixes it until the test passes, without refactoring what is not part of the bug.
 3. `qa-tester`: runs the full suite to check for regressions.
 4. `code-reviewer`. Add `security-reviewer` in parallel if the code touches authentication, authorization or user input.
 

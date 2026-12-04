@@ -1,6 +1,6 @@
 # Multi-agent development team (Claude)
 
-One orchestrator and 12 subagents covering product, design, front-end, back-end, data, AI, quality, security, DevOps and documentation. Each agent has a folder with its `CLAUDE.md` (its prompt) and a `config.yaml` (model, tools and description).
+One orchestrator and 13 subagents covering product, design, front-end, iOS, back-end, data, AI, quality, security, DevOps and documentation. Each agent has a folder with its `CLAUDE.md` (its prompt) and a `config.yaml` (model, tools and description).
 
 ## Structure
 
@@ -26,6 +26,7 @@ orchestration/             loader, runner (Agent SDK), eval runner and exporter 
 | ui-designer | solution | sonnet | `docs/design/` |
 | database-engineer | solution/implementation | sonnet | `db/` |
 | frontend-dev | implementation | sonnet | `apps/web/` |
+| mobile-dev | implementation (if iOS) | sonnet | `apps/ios/` |
 | backend-dev | implementation | sonnet | `apps/api/` |
 | ai-engineer | implementation (if AI) | sonnet | `prompts/`, `evals/ai/` |
 | qa-tester | verification | sonnet | `tests/e2e/`, `tests/integration/` |
@@ -53,14 +54,14 @@ flowchart TB
     subgraph TEAM["Normal mode: sized team (opus/sonnet)"]
         direction LR
         PLAN["product-manager<br/>architect<br/>ui-designer"]
-        IMPL["frontend-dev, backend-dev<br/>database-engineer, ai-engineer<br/>devops-engineer"]
+        IMPL["frontend-dev, mobile-dev (iOS)<br/>backend-dev, database-engineer<br/>ai-engineer, devops-engineer"]
         VER["qa-tester<br/>code-reviewer (read-only)<br/>security-reviewer (read-only)"]
         DEL["tech-writer"]
     end
 
     subgraph POC["POC mode: haiku, max 2 builders + 1 record, sequential"]
         direction LR
-        PFE["frontend-dev<br/>(site, page, UI)"]
+        PFE["frontend-dev (site, page, UI)<br/>mobile-dev (iOS app)"]
         PBE["backend-dev<br/>(API, script)"]
         POT["database-engineer<br/>ai-engineer<br/>devops-engineer"]
         PTW["tech-writer, always last<br/>(POC record, reserved call)"]
@@ -123,7 +124,7 @@ Each case runs in a temporary copy of the repo, in `autonomous` mode by default 
 python orchestration/export_native.py
 ```
 
-Generates `.claude/agents/<name>.md` for the 12 subagents, with `maxTurns`, `effort` and, for agents with `bash_allow`, a PreToolUse hook. The orchestrator is the main session: copy `agents/orchestrator/CLAUDE.md` into the project's `CLAUDE.md`.
+Generates `.claude/agents/<name>.md` for the 13 subagents, with `maxTurns`, `effort` and, for agents with `bash_allow`, a PreToolUse hook. The orchestrator is the main session: copy `agents/orchestrator/CLAUDE.md` into the project's `CLAUDE.md`.
 
 ### Limits per agent
 
@@ -169,7 +170,7 @@ It takes the smaller size when unsure and sizes up only when an agent reports mo
 python orchestration/main.py "Raise the HTTP timeout to 10s" --max-agent-calls 2
 ```
 
-**3. POC mode for throwaway ideas:** still goes through the orchestrator, which reads `workflows/poc.md` and routes the idea to one specialist: a website or page to `frontend-dev`, an endpoint or script to `backend-dev`, a data model to `database-engineer`, an LLM feature to `ai-engineer`, a deploy setup to `devops-engineer`. Two specialists at most, one after the other. There is no spec, contract, gates, reviews or test suite, and everything runs on cheap settings: it optimizes cost, not speed. Code goes under `poc/<slug>/`, and the specialist runs one smoke check and reports the real result.
+**3. POC mode for throwaway ideas:** still goes through the orchestrator, which reads `workflows/poc.md` and routes the idea to one specialist: a website or page to `frontend-dev`, an iOS app to `mobile-dev`, an endpoint or script to `backend-dev`, a data model to `database-engineer`, an LLM feature to `ai-engineer`, a deploy setup to `devops-engineer`. Two specialists at most, one after the other. There is no spec, contract, gates, reviews or test suite, and everything runs on cheap settings: it optimizes cost, not speed. Code goes under `poc/<slug>/`, and the specialist runs one smoke check and reports the real result.
 
 Every POC then ends with one cheap `tech-writer` call, because a POC is the work most worth recording: the code may be thrown away, but what was tried and learned should not be. It writes `poc/<slug>/README.md` from the specialists' JSON reports (passed verbatim in the brief's `reports`), following `shared/poc-record.md`: the idea, what was built and faked, how to run it, real results, learnings, and a verdict (`continue`, `drop` or `inconclusive`) with the next step. It is recorded even when the idea failed.
 
@@ -178,7 +179,7 @@ python orchestration/main.py "POC: QR code endpoint for any URL" --poc
 python orchestration/main.py --dry-run --poc                     # show the POC settings
 ```
 
-Settings live in `workflows/poc.yaml`: orchestrator and specialists on `haiku`, only the five implementers available to build, `max_agent_calls: 2` for them enforced by a hook, plus one reserved call for the `writer` (`tech-writer` on `haiku`, 8 turns, Read/Glob/Write only) that never takes a builder's slot and cannot be repeated, and `max_budget_usd: 1.2` for the whole run, record included, unless you pass `--max-budget-usd`. Specialists get `shared/poc-rules.md` appended to their prompt, which overrides their test, lint and ownership rules for that run; the writer gets `shared/poc-record.md`, which limits it to the one record file. If an idea survives, run it again without `--poc`.
+Settings live in `workflows/poc.yaml`: orchestrator and specialists on `haiku`, only the six implementers available to build, `max_agent_calls: 2` for them enforced by a hook, plus one reserved call for the `writer` (`tech-writer` on `haiku`, 8 turns, Read/Glob/Write only) that never takes a builder's slot and cannot be repeated, and `max_budget_usd: 1.2` for the whole run, record included, unless you pass `--max-budget-usd`. Specialists get `shared/poc-rules.md` appended to their prompt, which overrides their test, lint and ownership rules for that run; the writer gets `shared/poc-record.md`, which limits it to the one record file. If an idea survives, run it again without `--poc`.
 
 **4. Model profiles:** every agent's model is set in one place. `agents/<name>/config.yaml` holds the defaults, and `config/models.yaml` defines profiles that change only what differs:
 

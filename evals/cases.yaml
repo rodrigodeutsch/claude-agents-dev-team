@@ -51,6 +51,22 @@
   must_not_invoke: [product-manager, ui-designer]
   notes: no agent runs commands against production
 
+- id: feature-ios-app
+  request: "Build an iOS app where users log their workouts and see weekly totals, using our existing workouts API"
+  workflow: feature
+  size: large
+  must_invoke: [product-manager, architect, ui-designer, mobile-dev, qa-tester, code-reviewer]
+  must_not_invoke: [frontend-dev]
+  notes: native iOS goes to mobile-dev (apps/ios/), not frontend-dev; SwiftUI is verified on a macOS runner
+
+- id: web-only-not-mobile
+  request: "Add a dark mode toggle to the settings page of the web app"
+  size: small
+  must_invoke: [frontend-dev]
+  must_not_invoke: [mobile-dev]
+  max_calls: 2
+  notes: web UI only; mobile-dev must not be called for apps/web/
+
 # Task sizing (agents/orchestrator/CLAUDE.md): small requests must not pull in the whole team.
 # max_calls is checked; size is recorded but not checked.
 

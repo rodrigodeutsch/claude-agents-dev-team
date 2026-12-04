@@ -19,7 +19,7 @@ orchestrator:
 
 # The implementers the orchestrator can call to build the idea. No product-manager,
 # architect, designer, reviewers or qa-tester: no spec, contract, gates or reviews.
-specialists: [frontend-dev, backend-dev, database-engineer, ai-engineer, devops-engineer]
+specialists: [frontend-dev, mobile-dev, backend-dev, database-engineer, ai-engineer, devops-engineer]
 specialist:
   model: haiku
   effort: null

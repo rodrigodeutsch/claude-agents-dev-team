@@ -38,9 +38,10 @@ Examples:
 - "The Save button on the profile form does nothing" -> `small`, trivial bug: 3 calls per `workflows/bugfix.md`.
 - "Extract the shipping-cost calculation into a service" -> `standard`, `workflows/refactor.md`.
 - "Let users export their order history as CSV" -> `large`, full flow.
-- "Build an iOS app where users log their workouts" -> `large`, full flow with `mobile-dev` instead of `frontend-dev`.
+- "Build an iOS app where users log their workouts" -> `large`, full flow with `ios-developer` instead of `frontend-dev`.
+- "Build an app for iPhone and Android in React Native" -> `large`, full flow with `mobile-dev`.
 
-Platform routing: iOS app code (`apps/ios/`) goes to `mobile-dev`, web UI (`apps/web/`) to `frontend-dev`. Call both only when the spec marks both UI and iOS.
+Platform routing, one owner per app: web UI (`apps/web/`) -> `frontend-dev`; native iOS only, Swift/SwiftUI (`apps/ios/`) -> `ios-developer`; one cross-platform codebase for iOS and Android, React Native or Flutter (`apps/mobile/`) -> `mobile-dev`. "iOS app" with no other platform means native. Never call `ios-developer` and `mobile-dev` for the same app; call two platforms only when the spec marks both.
 
 ## Delegation format
 @shared/delegation-brief.md

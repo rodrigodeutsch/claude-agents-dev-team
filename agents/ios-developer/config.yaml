@@ -1,0 +1,5 @@
+model: sonnet
+tools: [Read, Grep, Glob, Edit, Write, Bash]
+description: "Native iOS specialist: builds the Swift 6/SwiftUI app in apps/ios/ per design and contract, with tests. Use in Phase 3 when the spec marks iOS (native, iOS only)."
+max_turns: 40
+effort: medium

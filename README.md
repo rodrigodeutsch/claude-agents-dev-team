@@ -8,6 +8,7 @@ One orchestrator and 12 subagents covering product, design, front-end, back-end,
 CLAUDE.md                  shared rules (stack, conventions, file ownership)
 agents/<name>/CLAUDE.md    agent prompt
 agents/<name>/config.yaml  model, tools, description, limits
+config/models.yaml         model profiles: economy, balanced (default), max-quality
 shared/                    delegation format, output format, definition of done, POC rules
 workflows/                 feature, bugfix, refactor, hotfix, poc
 docs/                      specs, contracts, design, ADRs, runs (templates included)
@@ -19,7 +20,7 @@ orchestration/             loader, runner (Agent SDK), eval runner and exporter 
 
 | Agent | Phase | Model | Writes to |
 |---|---|---|---|
-| orchestrator | all | opus | `docs/runs/` |
+| orchestrator | all | sonnet | `docs/runs/` |
 | product-manager | discovery | sonnet | `docs/specs/` |
 | architect | solution | opus | `docs/` (contract, ADRs, tasks) |
 | ui-designer | solution | sonnet | `docs/design/` |
@@ -108,6 +109,7 @@ More diagrams (one delegation round trip, the feature, bugfix, hotfix and refact
 python orchestration/evals.py --dry-run                          # validate evals/cases.yaml
 python orchestration/evals.py --case simple-bugfix --max-budget-usd 2
 python orchestration/evals.py                                    # all cases
+python orchestration/evals.py --profile economy --profile balanced   # compare model profiles
 ```
 
 Each case runs in a temporary copy of the repo, in `autonomous` mode by default (with approval, the run stops at G1 and later agents never run). For each case the runner records the subagents invoked (from `Agent` tool calls), tokens per model and cost from the SDK result message, and checks `must_invoke`, `must_not_invoke` and `max_calls` (total subagent calls, repeats included). `gates`, `notes` and `tier` are reported as unchecked. Results are saved to `evals/results/<timestamp>.json` (git-ignored) and the exit code is 1 if any case fails. Offline tests: `python -m unittest discover orchestration`.
@@ -146,7 +148,7 @@ Each `config.yaml` can set:
 
 ## Cost control
 
-Multi-agent runs spend far more tokens than a single agent (Anthropic reports roughly 15x more than a chat), because every subagent call starts a fresh context. The team keeps that cost in proportion to the task in three ways.
+Multi-agent runs spend far more tokens than a single agent (Anthropic reports roughly 15x more than a chat), because every subagent call starts a fresh context. The team keeps that cost in proportion to the task in four ways.
 
 **1. The orchestrator sizes every request before delegating** (`agents/orchestrator/CLAUDE.md`, "Task sizing"):
 
@@ -174,6 +176,36 @@ python orchestration/main.py --dry-run --poc                     # show the POC 
 ```
 
 Settings live in `workflows/poc.yaml`: orchestrator and specialists on `haiku`, only the five implementers available, `max_agent_calls: 2` enforced by a hook, and `max_budget_usd: 1.0` for the whole run unless you pass `--max-budget-usd`. Specialists get `shared/poc-rules.md` appended to their prompt, which overrides their test, lint and ownership rules for that run. If an idea survives, run it again without `--poc`.
+
+**4. Model profiles:** every agent's model is set in one place. `agents/<name>/config.yaml` holds the defaults, and `config/models.yaml` defines profiles that change only what differs:
+
+| Profile | Orchestrator | Architect | Reviewers | Other agents | Large run cost (estimate) |
+|---|---|---|---|---|---|
+| `economy` | haiku | sonnet | sonnet | haiku | about 80% less |
+| `balanced` (default) | sonnet | opus | sonnet | sonnet (tech-writer haiku) | about 15 to 25% less |
+| `max-quality` | opus | opus | opus | sonnet (tech-writer haiku) | about 10% more |
+
+Estimates are against the previous setup (orchestrator and architect on Opus, about 40% of a large run's cost), from list prices per million input/output tokens: Opus $4/$20, Sonnet $2/$10, Haiku $0.10/$0.50. They assume the aliases resolve to the current models and that a cheaper model does not need more turns or fix cycles; the evals below measure that.
+
+Why the orchestrator does not need Opus by default: it follows written rules (sizing table, workflows, gates, JSON briefs and reports), and the hard thinking in a large run, the contract and the task breakdown, is the architect's, which stays on Opus in `balanced`. Its cost comes mostly from context that grows over the run, so its prompt also tells it to act on report JSON and not re-read artifacts. Use `max-quality` when routing or gate decisions go wrong on a run that matters; use `economy` once the evals show your cases still pass on it.
+
+```
+python orchestration/main.py "..." --profile economy           # or TEAM_PROFILE=economy
+python orchestration/main.py "..." --model architect=sonnet    # one agent, wins over the profile and POC mode
+TEAM_MODEL_ORCHESTRATOR=opus python orchestration/main.py "..."
+python orchestration/main.py --dry-run --profile max-quality   # see the resolved models
+python orchestration/export_native.py --profile economy        # same for .claude/agents/
+```
+
+Order, last wins: `config.yaml`, profile (`--profile`, else `TEAM_PROFILE`, else the file's `default`), `workflows/poc.yaml` in POC mode, `TEAM_MODEL_<AGENT>` env vars, `--model AGENT=MODEL`. A model is `haiku`, `sonnet`, `opus`, `inherit` or a full `claude-*` id.
+
+**Compare profiles with data** (needs an API key; it runs every case once per profile, so set a budget):
+
+```
+python orchestration/evals.py --profile economy --profile balanced --max-budget-usd 3
+```
+
+It prints one line per profile: cases passed (`must_invoke`, `must_not_invoke`, `max_calls`), cost, and from the subagents' own JSON reports how many were not `done` and how many `checks` (tests, lint) failed. Results go to `evals/results/`.
 
 **Measure it:** `evals/cases.yaml` has sizing cases (`answer-only`, `tiny-doc-edit`, `small-change`) that fail when the orchestrator calls more agents than `max_calls`, and POC cases (`poc: true`) that check the orchestrator routed the idea to the right specialist (`must_invoke`) and compare their cost with the full flow.
 

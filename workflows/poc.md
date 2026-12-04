@@ -1,15 +1,33 @@
-# Workflow: POC (minimum tokens)
+# Workflow: POC (minimum cost)
 
-You are the only agent in this run. Build a throwaway proof of concept that answers one question: does the core idea work? Cost is the only thing to optimize. Time is not: work in small sequential steps rather than reading or writing a lot at once.
+Used when the request says `Mode: poc`. A throwaway proof of concept answers one question: does the core idea work? Cost is the only thing to optimize; time is not. You still triage and delegate, but with none of the team's process.
 
-## Rules
-1. Restate the idea in one line and name the one thing that proves it works (a command output, a request and its response, a page that renders).
-2. Read only the files you need. No codebase survey, no spec, contract, ADR, design doc, `status.md` or gates.
-3. Put new code under `poc/<slug>/`. Change existing code only if the idea cannot work without it, and keep that change minimal.
-4. Use the simplest stack already in the repo. Hardcode, stub and fake anything that is not the core idea (auth, config, persistence, error handling, styling).
-5. Verify with one smoke test or one run command, and run it. No test suite, lint, refactor, docs or CHANGELOG.
-6. If the idea needs something you cannot do here (credentials, a paid API, production), stop and say so instead of working around it.
-7. Never run commands against production. No secrets in the repository.
+## What changes from the normal flow
+- No sizing table, `status.md`, gates, spec, contract, ADR, design, reviews, test suite or docs.
+- You only route and report. You have no Write or Edit tool in this mode.
+- One specialist builds the idea. Two at most, one after the other, never in parallel. A hook denies calls past the cap.
+- Only implementers are available: see the routing table.
+
+## Routing
+Pick the one specialist whose scope holds the core of the idea:
+
+| The idea is mainly... | Specialist |
+|---|---|
+| a page, screen, UI or website (fake data is fine) | `frontend-dev` |
+| an endpoint, script, CLI, integration or business rule | `backend-dev` |
+| a schema, query, migration or data model | `database-engineer` |
+| an LLM feature: prompt, RAG, tool use, classification | `ai-engineer` |
+| a container, pipeline or deploy setup | `devops-engineer` |
+
+- A page that needs a small API: one specialist does both when it can stub the other side (prefer `frontend-dev` with a fake API, or `backend-dev` serving one static page). Call a second specialist only when the idea cannot be proven without both, and brief it with the first one's `artifacts`.
+- Unclear what proves the idea, or it needs credentials, a paid API or production: do not delegate; answer with what is missing.
+
+## Brief
+Same JSON brief as always (format below), with POC values:
+- `run`: `poc-<slug>`. `write`: `["poc/<slug>/"]`, plus a minimal existing path only if the idea cannot work without it.
+- `goal`: the idea in one line. `done_when`: the one command or request that proves it works.
+- `limits`: `["POC mode: no tests suite, lint, docs or refactor", "hardcode or fake everything that is not the core idea"]`.
+- `budget`: 40 or less. Omit `context`: there are no specs.
 
 ## Final output
-At most 8 lines: what was built, the command that proves it, its real result, what was faked, and what a real implementation would need. If it does not work, say why.
+At most 8 lines: who built it, what was built, the command that proves it and its real result (from the report's `checks`), what was faked, and what a real implementation would need. If an idea survives, the next step is the normal flow without `--poc`.

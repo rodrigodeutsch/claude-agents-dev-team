@@ -1,6 +1,8 @@
 # How the agents communicate
 
-The team is hub-and-spoke. Subagents never talk to each other: the orchestrator is the only one that calls agents, and every handoff goes through two channels.
+The team is hub-and-spoke, and no flow bypasses the hub. Every run starts at the orchestrator, in every mode and size, POC included (`orchestration/runner.py` builds a run in one place, and `OrchestratorOnlyTest` fails if that changes). Subagents never talk to each other or to the human: the orchestrator is the only agent with the `Agent` tool, and every handoff goes through two channels.
+
+The README has the overview diagram; this page has the details.
 
 - **Down (orchestrator to subagent):** a JSON delegation brief (`shared/delegation-brief.md`, schema `shared/schemas/brief.schema.json`) that points at artifact paths instead of pasting content.
 - **Up (subagent to orchestrator):** a JSON report (`shared/output-formats.md`, schema `shared/schemas/report.schema.json`) with `task`, `status`, `artifacts`, `checks`, `findings`, `open_questions` and `next`. Hooks validate both messages at runtime (see `docs/protocol.md`).
@@ -154,7 +156,7 @@ sequenceDiagram
 
 A bug without reproduction steps stops at triage and goes to the human.
 
-> **Proposed in PR #2:** split bugs into two tiers. A **trivial** bug (one owner, one module, clear repro, no contract, data or security impact) takes 3 calls: owning agent writes the test and fixes it, `qa-tester` checks repro and regression in one call, then `code-reviewer`. Everything else is **standard** and keeps the flow above, with `security-reviewer` in parallel to `code-reviewer`. This diagram will need updating if that PR merges.
+The diagram shows the **standard** tier. A **trivial** bug takes 3 calls (owner writes the test and the fix, `qa-tester` checks repro and regression in one call, then `code-reviewer`). `workflows/bugfix.md` is the source of truth for tiers and counts.
 
 ## 5. Hotfix and refactor
 
@@ -162,3 +164,27 @@ A bug without reproduction steps stops at triage and goes to the human.
 |---|---|---|
 | hotfix | owning agent (fix + regression test) → `code-reviewer` ∥ `security-reviewer` → `devops-engineer` (rollout and rollback plan) → `tech-writer` (incident note) | No discovery. A human applies the rollout; no agent touches production. |
 | refactor | `architect` (goal, what does not change) → `qa-tester` (characterization tests) → owning agent (small steps) → `qa-tester` ∥ `code-reviewer` → `tech-writer` (if interfaces changed) | A refactor that changes the API contract becomes a feature. |
+
+## 6. POC mode
+
+`--poc` (or `poc: true` in an eval case) is a mode the orchestrator receives in its prompt (`Mode: poc`), not a separate agent. It reads `workflows/poc.md`, skips sizing, `status.md`, gates and reviews, and routes the idea to one implementer. Settings come from `workflows/poc.yaml`: `haiku` everywhere, only implementers available, at most 2 calls (a hook denies more) and a spend cap.
+
+```mermaid
+sequenceDiagram
+    participant H as Human
+    participant O as orchestrator (haiku, no Write/Edit)
+    participant S1 as specialist picked by the idea
+    participant S2 as second specialist (only if needed)
+
+    H->>O: Mode: poc + idea
+    O->>O: route: site/page -> frontend-dev, API/script -> backend-dev, data -> database-engineer, LLM -> ai-engineer, deploy -> devops-engineer
+    O->>S1: JSON brief {write: [poc/slug/], done_when: one smoke command, budget <= 40}
+    S1-->>O: JSON report {checks: real smoke result}
+    opt idea cannot be proven by one specialist
+        O->>S2: JSON brief with S1's artifacts
+        S2-->>O: JSON report
+    end
+    O->>H: at most 8 lines: what was built, proof, what was faked
+```
+
+Specialists get `shared/poc-rules.md` appended to their prompt: write only under `poc/<slug>/`, fake everything that is not the core idea, no test suite, lint or docs, run only the `done_when` command.

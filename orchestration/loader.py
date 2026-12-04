@@ -125,40 +125,63 @@ def load_orchestrator() -> dict:
 
 
 def load_subagents() -> dict:
-    return {n: a for n, a in load_all().items() if n != "orchestrator"}
+    """Every agent but the orchestrator. Only the orchestrator may delegate."""
+    subagents = {n: a for n, a in load_all().items() if n != "orchestrator"}
+    for n, a in subagents.items():
+        if "Agent" in a["tools"] or "Task" in a["tools"]:
+            raise ValueError(f"{n}: only the orchestrator may have the Agent tool")
+    return subagents
 
 
 POC_CONFIG = BASE / "workflows" / "poc.yaml"
+POC_RULES = BASE / "shared" / "poc-rules.md"
 
 
 def load_poc(path: Path = POC_CONFIG) -> dict:
-    """The single agent of POC mode, from workflows/poc.yaml.
+    """POC mode settings from workflows/poc.yaml, validated.
 
-    Same shape as load_agent() plus `max_budget_usd`. The prompt is the filled-in
-    Project context of the root CLAUDE.md (if any) followed by the POC workflow, so
-    none of the team's rules, formats or ownership tables are loaded.
+    POC is a mode of the orchestrator, not a separate agent: this returns overrides for
+    the orchestrator (`orchestrator`), the specialists it may call (`specialists`) and
+    their shared overrides (`specialist`), plus `max_agent_calls` and `max_budget_usd`.
     """
     cfg = yaml.safe_load(path.read_text(encoding="utf-8"))
-    if "Agent" in cfg["tools"]:
-        raise ValueError("poc.yaml: POC mode runs one agent; remove Agent from tools")
+    orch = cfg.get("orchestrator") or {}
+    if "Agent" not in orch.get("tools", ["Agent"]):
+        raise ValueError("poc.yaml: the orchestrator needs the Agent tool; POC mode still delegates")
+    known = {n for n in (p.name for p in AGENTS_DIR.iterdir() if p.is_dir())} - {"orchestrator"}
+    specialists = cfg.get("specialists") or []
+    unknown = set(specialists) - known
+    if not specialists or unknown:
+        raise ValueError(f"poc.yaml: specialists must be a non-empty list of agents; unknown {sorted(unknown)}")
+    calls = cfg.get("max_agent_calls")
+    if not isinstance(calls, int) or isinstance(calls, bool) or calls < 1:
+        raise ValueError("poc.yaml: max_agent_calls must be an integer >= 1")
     budget = cfg.get("max_budget_usd")
     if budget is not None and (not isinstance(budget, (int, float)) or budget <= 0):
         raise ValueError("poc.yaml: max_budget_usd must be a positive number")
-    root = expand_imports((BASE / "CLAUDE.md").read_text(encoding="utf-8"))
-    context = []
-    for heading, lines in split_sections(root):
-        if heading.startswith(CONTEXT_HEADING):
-            lines = trim_project_context(lines)
-            if any(l.strip() for l in lines):
-                context = [heading] + lines + ["", "---", ""]
-    workflow = (BASE / cfg["prompt"]).read_text(encoding="utf-8")
+    spec = cfg.get("specialist") or {}
+    for part, values in (("orchestrator", orch), ("specialist", spec)):
+        _limits(f"poc.yaml {part}", {"tools": values.get("tools", []), **values})
     return {
-        "name": "poc",
-        "description": "Single agent that builds a throwaway proof of concept at minimum cost.",
-        "prompt": "\n".join(context) + workflow,
-        "tools": cfg["tools"],
-        "model": cfg["model"],
+        "orchestrator": orch,
+        "specialists": specialists,
+        "specialist": spec,
+        "max_agent_calls": calls,
         "max_budget_usd": budget,
-        **_limits("poc.yaml", cfg),
     }
 
+
+def apply_poc(agent: dict, overrides: dict) -> dict:
+    """Agent dict with POC overrides (model, effort, max_turns, tools) applied."""
+    out = dict(agent)
+    for key in ("model", "effort", "max_turns", "tools"):
+        if key in overrides:
+            out[key] = overrides[key]
+    return out
+
+
+def poc_specialist(agent: dict, overrides: dict) -> dict:
+    """A specialist for POC mode: cheap settings and the POC rules appended to its prompt."""
+    out = apply_poc(agent, overrides)
+    out["prompt"] = agent["prompt"].rstrip() + "\n\n" + POC_RULES.read_text(encoding="utf-8")
+    return out

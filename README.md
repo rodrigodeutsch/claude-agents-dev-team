@@ -8,7 +8,7 @@ One orchestrator and 12 subagents covering product, design, front-end, back-end,
 CLAUDE.md                  shared rules (stack, conventions, file ownership)
 agents/<name>/CLAUDE.md    agent prompt
 agents/<name>/config.yaml  model, tools, description, limits
-shared/                    delegation format, output format, definition of done
+shared/                    delegation format, output format, definition of done, POC rules
 workflows/                 feature, bugfix, refactor, hotfix, poc
 docs/                      specs, contracts, design, ADRs, runs (templates included)
 evals/cases.yaml           cases to test the orchestrator's triage
@@ -33,7 +33,57 @@ orchestration/             loader, runner (Agent SDK), eval runner and exporter 
 | devops-engineer | delivery | sonnet | CI, Docker, infra |
 | tech-writer | delivery | haiku | docs, README, CHANGELOG |
 
-See [docs/communication.md](docs/communication.md) for diagrams of how the agents communicate: delegation briefs, JSON reports, `status.md` and the sequence of each workflow.
+## Who talks to whom
+
+Every run goes through the orchestrator, in every mode and size, POC included. It is the only agent with the `Agent` tool: subagents never call each other or the human, and only answer the orchestrator with a report. A test (`OrchestratorOnlyTest` in `orchestration/test_cost.py`) fails if any entry point builds a run without it.
+
+```mermaid
+flowchart TB
+    H(["Human"])
+    CLI["main.py / evals.py<br/>--mode with-approval | autonomous | --poc"]
+    O{{"orchestrator<br/>the only caller"}}
+
+    H -- "request" --> CLI
+    CLI -- "Mode + request" --> O
+    O -- "final report, G1/G2 approvals,<br/>escalations" --> H
+
+    O -- "answer / tiny:<br/>0 calls, does it itself" --> H
+
+    subgraph TEAM["Normal mode: sized team (opus/sonnet)"]
+        direction LR
+        PLAN["product-manager<br/>architect<br/>ui-designer"]
+        IMPL["frontend-dev, backend-dev<br/>database-engineer, ai-engineer<br/>devops-engineer"]
+        VER["qa-tester<br/>code-reviewer (read-only)<br/>security-reviewer (read-only)"]
+        DEL["tech-writer"]
+    end
+
+    subgraph POC["POC mode: haiku, max 2 calls, sequential"]
+        direction LR
+        PFE["frontend-dev<br/>(site, page, UI)"]
+        PBE["backend-dev<br/>(API, script)"]
+        POT["database-engineer<br/>ai-engineer<br/>devops-engineer"]
+    end
+
+    O -- "JSON brief (paths only)" --> TEAM
+    TEAM -- "JSON report" --> O
+    O -- "JSON brief, write: poc/slug/" --> POC
+    POC -- "JSON report" --> O
+
+    FILES[("Shared artifacts<br/>docs/specs, contracts, design, adr<br/>docs/runs/slug/status.md<br/>apps/, db/, tests/, infra/, poc/")]
+    TEAM <-- "read context / write own scope" --> FILES
+    POC -- "write poc/slug/" --> FILES
+    O <-- "status.md (standard, large)" --> FILES
+```
+
+| Size or mode | Who the orchestrator calls | Gates and `status.md` |
+|---|---|---|
+| `answer`, `tiny` | nobody: answers or edits itself | no |
+| `small` | owner + `code-reviewer` (2; trivial bug 3) | no |
+| `standard` | the workflow's agents (3 to 6) | yes |
+| `large` | full `workflows/feature.md` | yes |
+| `--poc` | one implementer picked by the idea (two at most, one after the other) | no |
+
+More diagrams (one delegation round trip, the feature, bugfix, hotfix and refactor flows): [docs/communication.md](docs/communication.md).
 
 ## Usage
 
@@ -116,16 +166,16 @@ It takes the smaller size when unsure and sizes up only when an agent reports mo
 python orchestration/main.py "Raise the HTTP timeout to 10s" --max-agent-calls 2
 ```
 
-**3. POC mode for throwaway ideas:** one cheap agent builds the core idea alone, with no subagents, spec, contract, gates, reviews, test suite or docs. It optimizes cost, not speed: one cheap agent working in many small sequential turns avoids the fresh context every subagent call reloads. Code goes under `poc/<slug>/`, and it runs one smoke check and reports the real result.
+**3. POC mode for throwaway ideas:** still goes through the orchestrator, which reads `workflows/poc.md` and routes the idea to one specialist: a website or page to `frontend-dev`, an endpoint or script to `backend-dev`, a data model to `database-engineer`, an LLM feature to `ai-engineer`, a deploy setup to `devops-engineer`. Two specialists at most, one after the other. There is no spec, contract, gates, reviews, test suite or docs, and everything runs on cheap settings: it optimizes cost, not speed. Code goes under `poc/<slug>/`, and the specialist runs one smoke check and reports the real result.
 
 ```
 python orchestration/main.py "POC: QR code endpoint for any URL" --poc
-python orchestration/main.py --dry-run --poc                     # show the POC agent's settings
+python orchestration/main.py --dry-run --poc                     # show the POC settings
 ```
 
-Settings live in `workflows/poc.yaml` (model `haiku`, 80 turns, `max_budget_usd: 1.0` unless you pass `--max-budget-usd`) and the agent's prompt is `workflows/poc.md`. If an idea survives, run it again through the normal flow.
+Settings live in `workflows/poc.yaml`: orchestrator and specialists on `haiku`, only the five implementers available, `max_agent_calls: 2` enforced by a hook, and `max_budget_usd: 1.0` for the whole run unless you pass `--max-budget-usd`. Specialists get `shared/poc-rules.md` appended to their prompt, which overrides their test, lint and ownership rules for that run. If an idea survives, run it again without `--poc`.
 
-**Measure it:** `evals/cases.yaml` has sizing cases (`answer-only`, `tiny-doc-edit`, `small-change`) that fail when the orchestrator calls more agents than `max_calls`, and POC cases (`poc: true`) to compare their cost with the full flow.
+**Measure it:** `evals/cases.yaml` has sizing cases (`answer-only`, `tiny-doc-edit`, `small-change`) that fail when the orchestrator calls more agents than `max_calls`, and POC cases (`poc: true`) that check the orchestrator routed the idea to the right specialist (`must_invoke`) and compare their cost with the full flow.
 
 ## Maintenance
 

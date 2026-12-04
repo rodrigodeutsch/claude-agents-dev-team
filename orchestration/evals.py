@@ -4,7 +4,8 @@ For each case it records which subagents the orchestrator invoked (from Agent to
 calls), tokens and cost (from the SDK result message), and checks must_invoke,
 must_not_invoke and max_calls (total subagent calls, repeats included). Each case runs in a
 throwaway copy of the repo so runs do not write docs/runs/ into your checkout. Cases with
-`poc: true` run in POC mode (workflows/poc.yaml) whatever --mode says.
+`poc: true` run in POC mode (workflows/poc.yaml) whatever --mode says: still through the
+orchestrator, so must_invoke checks that it routed the idea to the right specialist.
 
 Usage:
   python orchestration/evals.py --dry-run                    # validate cases.yaml only
@@ -67,8 +68,8 @@ def load_cases(path: Path = CASES_FILE) -> list[dict]:
             errors.append(f"{cid}: size must be one of {sorted(SIZES)}")
         if "poc" in c and not isinstance(c["poc"], bool):
             errors.append(f"{cid}: poc must be true or false")
-        if c.get("poc") and (c.get("must_invoke") or "size" in c or "tier" in c):
-            errors.append(f"{cid}: a poc case runs one agent: no must_invoke, size or tier")
+        if c.get("poc") and ("size" in c or "tier" in c):
+            errors.append(f"{cid}: a poc case skips sizing and bug tiers: no size or tier")
         extra = set(c) - KNOWN_KEYS
         if extra:
             errors.append(f"{cid}: unknown keys {sorted(extra)}")

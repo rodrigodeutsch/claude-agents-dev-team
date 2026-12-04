@@ -1,13 +1,27 @@
-# Settings for POC mode: `python orchestration/main.py --poc "..."` and eval cases with `poc: true`.
-# They apply to that run only; agents/*/config.yaml and the normal team are untouched.
+# POC mode: `python orchestration/main.py --poc "..."` and eval cases with `poc: true`.
 #
-# POC mode optimizes cost, not speed: one cheap agent works alone and sequentially
-# (no subagents, so no repeated context loading), with a generous turn cap and a hard
-# spend cap. If haiku stalls on your stack, try model: sonnet with effort: low.
+# POC is a mode of the orchestrator, not a separate agent: the run still starts at the
+# orchestrator, which reads workflows/poc.md and delegates the build to one specialist
+# (two at most, one after the other). These settings override the orchestrator's and the
+# specialists' config.yaml for that run only.
+#
+# Cost is the only thing optimized, not speed: cheap models, low effort, few calls,
+# sequential work and a hard spend cap. If haiku stalls on your stack, try
+# model: sonnet with effort: low.
 
-prompt: workflows/poc.md   # replaces agents/orchestrator/CLAUDE.md as the system prompt
-model: haiku               # cheapest model; leave effort out for models without effort support
-effort: null               # low to max, for models that support it
-max_turns: 80              # many small turns are cheaper than one large, high-effort turn
-max_budget_usd: 1.0        # default spend cap; --max-budget-usd overrides
-tools: [Read, Grep, Glob, Write, Edit, Bash]   # no Agent tool: no delegation at all
+orchestrator:
+  model: haiku          # routing one idea to one specialist does not need opus
+  effort: null          # low to max, for models that support effort; haiku does not
+  max_turns: 15
+  tools: [Agent, Read, Grep, Glob]   # no Write/Edit: in POC mode it only delegates
+
+# The only agents the orchestrator can call in POC mode. No product-manager, architect,
+# designer, reviewers, qa-tester or tech-writer: no spec, contract, gates, reviews or docs.
+specialists: [frontend-dev, backend-dev, database-engineer, ai-engineer, devops-engineer]
+specialist:
+  model: haiku
+  effort: null
+  max_turns: 40
+
+max_agent_calls: 2      # hard cap, enforced by a hook (orchestration/call_cap.py)
+max_budget_usd: 1.0     # default spend cap for the whole run; --max-budget-usd overrides

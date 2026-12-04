@@ -5,7 +5,10 @@
   request: "The Save button on the profile form does nothing when clicked"
   workflow: bugfix
   must_invoke: [qa-tester, frontend-dev, code-reviewer]
-  must_not_invoke: [product-manager, architect, ui-designer, devops-engineer]
+  must_not_invoke: [product-manager, architect, ui-designer, devops-engineer, security-reviewer]
+  tier: trivial
+  max_calls: 4
+  notes: tiers and call counts are defined in workflows/bugfix.md. 3 calls (frontend-dev, qa-tester once, code-reviewer), plus tech-writer if the bug reached users. qa-tester runs once, not twice.
 
 - id: full-feature
   request: "Let users export their order history as CSV"

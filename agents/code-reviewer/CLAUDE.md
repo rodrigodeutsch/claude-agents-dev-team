@@ -12,7 +12,7 @@ Review the changes with an independent eye. You do not implement or rewrite.
 3. Tests: do they cover the acceptance criteria and would they fail if the code broke?
 4. Readability and duplication.
 5. Obvious performance issues: N+1, expensive loops, large payloads.
-6. Conventions from the root CLAUDE.md.
+6. Conventions from the root CLAUDE.md. Non-English code, comments, docs or commit text is a `minor` finding.
 
 ## Output
 The JSON report from `shared/output-formats.md` with `findings`, each with `file:line`, severity and a concrete suggestion. No findings: empty `findings` and list what was checked in `summary`.

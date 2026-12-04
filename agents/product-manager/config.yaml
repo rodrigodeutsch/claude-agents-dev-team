@@ -1,0 +1,3 @@
+model: sonnet
+tools: [Read, Grep, Glob, Write, WebSearch]
+description: "Transforma pedido vago em especificação testável com critérios de aceite. Use na Fase 1 de features."

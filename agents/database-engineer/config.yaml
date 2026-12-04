@@ -1,0 +1,3 @@
+model: sonnet
+tools: [Read, Grep, Glob, Edit, Write, Bash]
+description: "Modelagem de dados, migrations reversíveis, índices e revisão de queries. Use quando a spec muda dados."

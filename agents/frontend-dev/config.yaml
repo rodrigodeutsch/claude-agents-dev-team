@@ -1,0 +1,3 @@
+model: sonnet
+tools: [Read, Grep, Glob, Edit, Write, Bash]
+description: "Implementa a interface conforme design e contrato, com testes de componente. Use na Fase 3."

@@ -1,0 +1,3 @@
+model: sonnet
+tools: [Read, Grep, Glob, Edit, Write, Bash]
+description: "Implementa API e regras de negócio conforme o contrato, com testes. Use na Fase 3."

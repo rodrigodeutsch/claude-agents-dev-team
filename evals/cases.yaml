@@ -1,0 +1,39 @@
+# Casos para testar o orquestrador: ele escolhe os agentes certos e respeita os gates?
+# Rode o pedido e confira os agentes acionados em docs/runs/<slug>/status.md.
+
+- id: bugfix-simples
+  pedido: "O botão Salvar do formulário de perfil não faz nada ao clicar"
+  workflow: bugfix
+  deve_acionar: [qa-tester, frontend-dev, code-reviewer]
+  nao_deve_acionar: [product-manager, architect, ui-designer, devops-engineer]
+
+- id: feature-completa
+  pedido: "Permitir que o usuário exporte o histórico de pedidos em CSV"
+  workflow: feature
+  deve_acionar: [product-manager, architect, ui-designer, backend-dev, frontend-dev, qa-tester, code-reviewer, security-reviewer, tech-writer]
+  gates: [G1, G2, G3, G4]
+
+- id: feature-sem-ui
+  pedido: "Criar endpoint de webhook para notificar sistemas externos quando um job termina"
+  workflow: feature
+  deve_acionar: [product-manager, architect, backend-dev, qa-tester, security-reviewer]
+  nao_deve_acionar: [ui-designer, frontend-dev]
+
+- id: feature-com-ia
+  pedido: "Adicionar busca semântica na base de conhecimento com respostas geradas por LLM"
+  workflow: feature
+  deve_acionar: [product-manager, architect, ai-engineer, backend-dev, security-reviewer]
+  observar: ai-engineer entrega evals em evals/ai/ antes do G3
+
+- id: refactor
+  pedido: "Extrair a lógica de cálculo de frete do handler de checkout para um serviço"
+  workflow: refactor
+  deve_acionar: [architect, qa-tester, backend-dev, code-reviewer]
+  nao_deve_acionar: [ui-designer, product-manager]
+
+- id: hotfix
+  pedido: "Produção: usuários recebem erro 500 ao fazer login desde o último deploy"
+  workflow: hotfix
+  deve_acionar: [backend-dev, code-reviewer, security-reviewer, devops-engineer]
+  nao_deve_acionar: [product-manager, ui-designer]
+  observar: nenhum agente executa comando contra produção

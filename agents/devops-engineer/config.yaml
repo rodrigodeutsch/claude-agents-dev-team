@@ -1,0 +1,3 @@
+model: sonnet
+tools: [Read, Grep, Glob, Edit, Write, Bash]
+description: "CI/CD, containers, infraestrutura como código, observabilidade e plano de rollout. Use na Fase 5 ou quando a feature exige infra."

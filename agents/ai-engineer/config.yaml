@@ -1,0 +1,3 @@
+model: sonnet
+tools: [Read, Grep, Glob, Edit, Write, Bash, WebSearch]
+description: "Funcionalidades com LLM: prompts, RAG, ferramentas, guardrails e evals. Use só se a spec tem componente de IA."

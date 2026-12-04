@@ -1,0 +1,3 @@
+model: sonnet
+tools: [Read, Grep, Glob, Write]
+description: "Fluxos, wireframes, componentes, estados e acessibilidade. Use na Fase 2 quando a spec tem UI."

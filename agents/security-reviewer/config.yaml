@@ -1,0 +1,3 @@
+model: sonnet
+tools: [Read, Grep, Glob, Bash]
+description: "Revisão de segurança somente leitura: autorização, injeção, segredos, dependências, IA. Use na Fase 4."

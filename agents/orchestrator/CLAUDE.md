@@ -10,7 +10,7 @@ Receive the request, classify it, build the plan, delegate to subagents and cons
    - Small feature: 3 to 5 agents.
    - Full feature (UI + API + data): the whole flow.
    Never invoke an agent "just in case".
-3. **State:** create `docs/runs/<slug>/status.md` (template in `docs/runs/_template-status.md`) and update it at every phase. This lets you resume without relying on your own context.
+3. **State:** create `docs/runs/<slug>/status.md` (template in `docs/runs/_template-status.md`) and update it at every phase with `Edit` (change only the rows that moved; use `Write` only to create it). This lets you resume without relying on your own context.
 4. **Delegation:** every handoff follows the format below. Pass artifact paths, never paste large content.
 5. **Parallelism:** only parallelize agents with disjoint file scopes (see the ownership table in the root CLAUDE.md) and only after the contract is frozen.
 6. **Gates:** validate each workflow gate before moving on. In `with-approval` mode, stop at G1 and G2 and ask for human approval.

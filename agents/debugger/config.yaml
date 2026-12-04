@@ -1,0 +1,17 @@
+model: sonnet
+tools: [Read, Grep, Glob, Bash]
+description: "Read-only root-cause investigation of a bug: hypotheses, file:line evidence, reproduction. Use when a bug or hotfix has no known cause or no reproduction."
+max_turns: 20
+effort: medium
+# Bash is limited to these commands (enforced by a PreToolUse hook, see orchestration/bash_policy.py).
+# `*` matches any text; "cmd *" also matches the bare "cmd". Add your stack's test runner here.
+bash_allow:
+  - "git diff *"
+  - "git log *"
+  - "git show *"
+  - "git status *"
+  - "git blame *"
+  - "pytest *"
+  - "npx vitest run *"
+  - "npm test *"
+  - "go test *"

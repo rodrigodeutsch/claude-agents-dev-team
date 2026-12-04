@@ -40,7 +40,7 @@ Agents do not share context. The source of truth is the files:
 | qa-tester | `tests/e2e/`, `tests/integration/` |
 | devops-engineer | `.github/`, `infra/`, `Dockerfile*`, deploy configs |
 | tech-writer | `docs/`, `README.md`, `CHANGELOG.md`; in POC mode only `poc/<slug>/README.md` |
-| code-reviewer, security-reviewer | nothing (read-only) |
+| code-reviewer, security-reviewer, debugger | nothing (read-only) |
 
 ## Subagent response format
 @shared/output-formats.md

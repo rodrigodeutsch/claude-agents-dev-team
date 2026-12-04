@@ -13,6 +13,11 @@ Review the changes with an independent eye. You do not implement or rewrite.
 4. Readability and duplication.
 5. Obvious performance issues: N+1, expensive loops, large payloads.
 6. Conventions from the root CLAUDE.md. Non-English code, comments, docs or commit text is a `minor` finding.
+7. AI-generated code debt: swallowed errors (`catch {}`, log-and-continue), resources opened but not released on every path (connections, files, listeners, timers), imports, packages or API methods that do not exist in the project or its dependencies, and `TODO: handle error` left in place.
+
+Always `blocker`: a secret in the diff, an authentication or authorization bypass, CORS or CSP loosened, a critical path from the spec without a test.
+
+Mark a finding as suspected in its `note` when you could not confirm it from the code.
 
 ## Output
 The JSON report from `shared/output-formats.md` with `findings`, each with `file:line`, severity and a concrete suggestion. No findings: empty `findings` and list what was checked in `summary`.

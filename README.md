@@ -1,6 +1,6 @@
 # Multi-agent development team (Claude)
 
-One orchestrator and 14 subagents covering product, design, front-end, native iOS, cross-platform mobile, back-end, data, AI, quality, security, DevOps and documentation. Each agent has a folder with its `CLAUDE.md` (its prompt) and a `config.yaml` (model, tools and description).
+One orchestrator and 15 subagents covering product, design, front-end, native iOS, cross-platform mobile, back-end, data, AI, quality, debugging, security, DevOps and documentation. Each agent has a folder with its `CLAUDE.md` (its prompt) and a `config.yaml` (model, tools and description).
 
 ## Structure
 
@@ -26,13 +26,14 @@ orchestration/             loader, runner (Agent SDK), eval runner and exporter 
 | ui-designer | solution | sonnet | `docs/design/` |
 | database-engineer | solution/implementation | sonnet | `db/` |
 | frontend-dev | implementation | sonnet | `apps/web/` |
-| ios-developer | implementation (if native iOS) | sonnet | `apps/ios/` |
-| mobile-dev | implementation (if cross-platform mobile) | sonnet | `apps/mobile/` |
+| ios-developer | implementation (if native iOS, on demand) | sonnet | `apps/ios/` |
+| mobile-dev | implementation (if cross-platform mobile, on demand) | sonnet | `apps/mobile/` |
 | backend-dev | implementation | sonnet | `apps/api/` |
 | ai-engineer | implementation (if AI) | sonnet | `prompts/`, `evals/ai/` |
 | qa-tester | verification | sonnet | `tests/e2e/`, `tests/integration/` |
 | code-reviewer | verification | sonnet | read-only |
 | security-reviewer | verification | sonnet | read-only |
+| debugger | bugfix/hotfix (if the cause is unknown) | sonnet | read-only |
 | devops-engineer | delivery | sonnet | CI, Docker, infra |
 | tech-writer | delivery | haiku | docs, README, CHANGELOG |
 
@@ -56,7 +57,7 @@ flowchart TB
         direction LR
         PLAN["product-manager<br/>architect<br/>ui-designer"]
         IMPL["frontend-dev, ios-developer (native iOS)<br/>mobile-dev (React Native/Flutter)<br/>backend-dev, database-engineer<br/>ai-engineer, devops-engineer"]
-        VER["qa-tester<br/>code-reviewer (read-only)<br/>security-reviewer (read-only)"]
+        VER["qa-tester<br/>code-reviewer (read-only)<br/>security-reviewer (read-only)<br/>debugger (read-only, bugs with unknown cause)"]
         DEL["tech-writer"]
     end
 
@@ -125,7 +126,7 @@ Each case runs in a temporary copy of the repo, in `autonomous` mode by default 
 python orchestration/export_native.py
 ```
 
-Generates `.claude/agents/<name>.md` for the 13 subagents, with `maxTurns`, `effort` and, for agents with `bash_allow`, a PreToolUse hook. The orchestrator is the main session: copy `agents/orchestrator/CLAUDE.md` into the project's `CLAUDE.md`.
+Generates `.claude/agents/<name>.md` for every subagent, with `maxTurns`, `effort` and, for agents with Bash, a PreToolUse hook. The orchestrator is the main session: copy `agents/orchestrator/CLAUDE.md` into the project's `CLAUDE.md`.
 
 ### Limits per agent
 
@@ -136,8 +137,11 @@ Each `config.yaml` can set:
 | `max_turns` | Caps the agent's agentic turns, so a stuck loop stops | `maxTurns` / `max_turns` | `maxTurns` |
 | `effort` | `low` to `max`; drives how much the model thinks. Leave it out for models without effort support (haiku) | `effort` | `effort` |
 | `bash_allow` | Restricts Bash to these command patterns | PreToolUse hook on the session | PreToolUse hook in frontmatter |
+| `on_demand` | Keywords; the agent joins a run only when one appears as a whole word in the request (or in a `docs/specs/*.md` it names), or with `--with AGENT` / `TEAM_WITH=a,b` | Left out of `agents`, so its description is not in the orchestrator's context | Ignored: all agents are exported |
 
-`tools` cannot hold patterns like `Bash(git diff *)`: listing Bash grants all of it. So `bash_allow` is enforced by `orchestration/bash_policy.py`, which also refuses chaining (`;`, `&&`, `|`), redirects, substitutions and write flags (`--output`, `--fix`). The reviewers use it to stay on `git diff`/`log`/`show` and linters; add your stack's tools to their lists. Tests: `python -m unittest discover orchestration`.
+`tools` cannot hold patterns like `Bash(git diff *)`: listing Bash grants all of it. So `bash_allow` is enforced by `orchestration/bash_policy.py`, which also refuses chaining (`;`, `&&`, `|`), redirects, substitutions and write flags (`--output`, `--fix`). The reviewers use it to stay on `git diff`/`log`/`show` and linters, and the `debugger` on git history and test runners; add your stack's tools to their lists. Every agent with Bash, implementers included, also goes through a deny-list in the same file: git commands that skip hooks or destroy work (`--no-verify`, `commit -n`, `push --force`, `reset --hard`, `clean -f`, `core.hooksPath`, `HUSKY=0`) are refused anywhere in the command. Tests: `python -m unittest discover orchestration`.
+
+On-demand specialists keep the roster small: every listed agent adds its description to each orchestrator turn and one more routing choice. Platform specialists used in few runs (`ios-developer`, `mobile-dev`) are on demand; core agents stay always loaded. If a run needs one that was not loaded, the orchestrator stops and asks to rerun with `--with <agent>` instead of handing the work to another agent. A new rare specialist (Android native, desktop) should be added the same way.
 
 ## Design principles
 

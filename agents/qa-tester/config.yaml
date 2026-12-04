@@ -1,3 +1,5 @@
 model: sonnet
 tools: [Read, Grep, Glob, Edit, Write, Bash]
 description: "Test plan from the acceptance criteria, e2e/integration tests and failure report. Use in Phase 4 and for bugs."
+max_turns: 30
+effort: medium

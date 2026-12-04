@@ -10,6 +10,7 @@ import yaml
 BASE = Path(__file__).resolve().parent.parent
 AGENTS_DIR = BASE / "agents"
 IMPORT_LINE = re.compile(r"^@(\S+\.md)\s*$")
+EFFORT_LEVELS = {"low", "medium", "high", "xhigh", "max"}
 PLACEHOLDER = re.compile(r"<[^<>]*\be\.g\.[^<>]*>")
 CONTEXT_HEADING = "## Project context"
 OWNERSHIP_HEADING = "## File ownership"
@@ -93,7 +94,25 @@ def load_agent(name: str, with_root: bool = True) -> dict:
         "prompt": body,
         "tools": cfg["tools"],
         "model": cfg["model"],
+        **_limits(name, cfg),
     }
+
+
+def _limits(name: str, cfg: dict) -> dict:
+    """Validate and return max_turns, effort and bash_allow (all optional)."""
+    max_turns = cfg.get("max_turns")
+    if max_turns is not None and (not isinstance(max_turns, int) or max_turns < 1):
+        raise ValueError(f"{name}: max_turns must be a positive integer")
+    effort = cfg.get("effort")
+    if effort is not None and effort not in EFFORT_LEVELS:
+        raise ValueError(f"{name}: effort must be one of {sorted(EFFORT_LEVELS)}")
+    bash_allow = cfg.get("bash_allow")
+    if bash_allow is not None:
+        if "Bash" not in cfg["tools"]:
+            raise ValueError(f"{name}: bash_allow is set but Bash is not in tools")
+        if not bash_allow or not all(isinstance(p, str) and p.strip() for p in bash_allow):
+            raise ValueError(f"{name}: bash_allow must be a non-empty list of command patterns")
+    return {"max_turns": max_turns, "effort": effort, "bash_allow": bash_allow}
 
 
 def load_all(with_root: bool = True) -> dict:

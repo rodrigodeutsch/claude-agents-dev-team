@@ -3,6 +3,7 @@
 Run: python -m unittest discover orchestration
 """
 import unittest
+from pathlib import Path
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -77,6 +78,13 @@ class ScoreTest(unittest.TestCase):
         self.assertEqual(r["missing"], ["frontend-dev"])
         self.assertEqual(r["forbidden"], ["architect"])
 
+    def test_max_calls(self):
+        case = {**self.case, "max_calls": 3}
+        self.assertTrue(score(case, ["qa-tester", "frontend-dev", "code-reviewer"])["passed"])
+        r = score(case, ["qa-tester", "frontend-dev", "qa-tester", "code-reviewer"])
+        self.assertFalse(r["passed"])
+        self.assertEqual((r["calls"], r["max_calls"]), (4, 3))
+
     def test_summarize(self):
         rec = RunRecord(total_cost_usd=0.5, model_usage={"m": {"inputTokens": 3}})
         s = summarize([{"passed": True, "run": rec.to_dict()}, {"passed": False, "run": RunRecord().to_dict()}])
@@ -87,6 +95,16 @@ class ScoreTest(unittest.TestCase):
 class CasesFileTest(unittest.TestCase):
     def test_repo_cases_are_valid(self):
         self.assertGreater(len(load_cases()), 0)
+
+    def test_invalid_tier_and_max_calls(self):
+        import tempfile
+        bad = "- {id: a, request: r, tier: huge, max_calls: 1, must_invoke: [qa-tester, frontend-dev]}\n"
+        with tempfile.NamedTemporaryFile("w", suffix=".yaml", delete=False) as f:
+            f.write(bad)
+        with self.assertRaises(ValueError) as ctx:
+            load_cases(Path(f.name))
+        self.assertIn("tier", str(ctx.exception))
+        self.assertIn("max_calls", str(ctx.exception))
 
 
 if __name__ == "__main__":

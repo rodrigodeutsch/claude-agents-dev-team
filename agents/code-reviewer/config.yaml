@@ -1,3 +1,18 @@
 model: sonnet
 tools: [Read, Grep, Glob, Bash]
 description: "Read-only review of the diff against spec, contract and conventions. Use in Phase 4 and before any delivery."
+max_turns: 20
+effort: high
+# Bash is limited to these commands (enforced by a PreToolUse hook, see orchestration/bash_policy.py).
+# `*` matches any text; "cmd *" also matches the bare "cmd". Add your stack's linters here.
+bash_allow:
+  - "git diff *"
+  - "git log *"
+  - "git show *"
+  - "git status *"
+  - "ruff check *"
+  - "eslint *"
+  - "npx eslint *"
+  - "mypy *"
+  - "tsc --noEmit *"
+  - "npx tsc --noEmit *"

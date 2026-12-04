@@ -1,3 +1,5 @@
 model: sonnet
 tools: [Read, Grep, Glob, Write]
 description: "Flows, wireframes, components, states and accessibility. Use in Phase 2 when the spec has UI."
+max_turns: 20
+effort: medium

@@ -1,3 +1,18 @@
 model: sonnet
 tools: [Read, Grep, Glob, Bash]
 description: "Read-only security review: authorization, injection, secrets, dependencies, AI. Use in Phase 4."
+max_turns: 20
+effort: high
+# Bash is limited to these commands (enforced by a PreToolUse hook, see orchestration/bash_policy.py).
+# `*` matches any text; "cmd *" also matches the bare "cmd". Add your stack's scanners here.
+bash_allow:
+  - "git diff *"
+  - "git log *"
+  - "git show *"
+  - "git status *"
+  - "semgrep *"
+  - "bandit *"
+  - "gitleaks detect *"
+  - "pip-audit *"
+  - "npm audit *"
+  - "osv-scanner *"

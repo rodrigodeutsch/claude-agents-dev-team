@@ -1,8 +1,8 @@
 """Runs the orchestrator triage cases in evals/cases.yaml and scores them.
 
 For each case it records which subagents the orchestrator invoked (from Agent tool
-calls), tokens and cost (from the SDK result message), and checks must_invoke and
-must_not_invoke. Each case runs in a throwaway copy of the repo so runs do not write
+calls), tokens and cost (from the SDK result message), and checks must_invoke,
+must_not_invoke and max_calls (total subagent calls, repeats included). Each case runs in a throwaway copy of the repo so runs do not write
 docs/runs/ into your checkout.
 
 Usage:
@@ -31,7 +31,8 @@ from runner import RunRecord, format_usage, run_request
 CASES_FILE = BASE / "evals" / "cases.yaml"
 RESULTS_DIR = BASE / "evals" / "results"
 CHECKED_KEYS = {"must_invoke", "must_not_invoke"}
-KNOWN_KEYS = {"id", "request", "workflow", "gates", "notes"} | CHECKED_KEYS
+TIERS = {"trivial", "standard"}  # bug tiers, see workflows/bugfix.md
+KNOWN_KEYS = {"id", "request", "workflow", "gates", "notes", "tier", "max_calls"} | CHECKED_KEYS
 COPY_IGNORE = shutil.ignore_patterns(".git", ".venv", "__pycache__", ".claude", "results")
 
 
@@ -53,6 +54,12 @@ def load_cases(path: Path = CASES_FILE) -> list[dict]:
         overlap = set(c.get("must_invoke", [])) & set(c.get("must_not_invoke", []))
         if overlap:
             errors.append(f"{cid}: in both must_invoke and must_not_invoke: {sorted(overlap)}")
+        max_calls = c.get("max_calls")
+        if max_calls is not None and (not isinstance(max_calls, int) or isinstance(max_calls, bool)
+                                      or max_calls < len(c.get("must_invoke", []))):
+            errors.append(f"{cid}: max_calls must be an integer >= the number of must_invoke agents")
+        if "tier" in c and c["tier"] not in TIERS:
+            errors.append(f"{cid}: tier must be one of {sorted(TIERS)}")
         extra = set(c) - KNOWN_KEYS
         if extra:
             errors.append(f"{cid}: unknown keys {sorted(extra)}")
@@ -66,12 +73,16 @@ def score(case: dict, invoked: list[str]) -> dict:
     got = set(invoked)
     missing = sorted(set(case.get("must_invoke", [])) - got)
     forbidden = sorted(set(case.get("must_not_invoke", [])) & got)
+    max_calls = case.get("max_calls")
+    over_calls = max_calls is not None and len(invoked) > max_calls
     return {
-        "passed": not missing and not forbidden,
+        "passed": not missing and not forbidden and not over_calls,
         "missing": missing,
         "forbidden": forbidden,
+        "calls": len(invoked),
+        "max_calls": max_calls,
         # Not checked automatically yet: listed so nobody reads a pass as covering them.
-        "unchecked": sorted(k for k in ("gates", "notes") if k in case),
+        "unchecked": sorted(k for k in ("gates", "notes", "tier") if k in case),
     }
 
 
@@ -122,7 +133,8 @@ async def main_async(args) -> int:
     if args.dry_run:
         for c in cases:
             print(f"{c['id']:<20} must_invoke={len(c.get('must_invoke', []))} "
-                  f"must_not_invoke={len(c.get('must_not_invoke', []))}")
+                  f"must_not_invoke={len(c.get('must_not_invoke', []))} "
+                  f"max_calls={c.get('max_calls', '-')}")
         print(f"{len(cases)} cases valid")
         return 0
 
@@ -139,6 +151,8 @@ async def main_async(args) -> int:
             print(f"   missing: {', '.join(r['missing'])}")
         if r["forbidden"]:
             print(f"   should not invoke: {', '.join(r['forbidden'])}")
+        if r["max_calls"] is not None and r["calls"] > r["max_calls"]:
+            print(f"   too many calls: {r['calls']} > max_calls {r['max_calls']}")
         if r.get("error"):
             print(f"   error: {r['error']}")
         results.append(r)

@@ -1,3 +1,5 @@
 model: sonnet
 tools: [Read, Grep, Glob, Edit, Write, Bash]
 description: "CI/CD, containers, infrastructure as code, observability and rollout plan. Use in Phase 5 or when the feature needs infra."
+max_turns: 30
+effort: medium

@@ -10,8 +10,8 @@ from pathlib import Path
 from typing import Any, Callable
 
 from call_cap import CallCap
-from loader import (BASE, apply_poc, apply_profile, load_orchestrator, load_poc, load_subagents,
-                    model_overrides, poc_specialist, poc_writer, profile_name)
+from loader import (BASE, active_agents, apply_poc, apply_profile, load_orchestrator, load_poc, load_subagents,
+                    model_overrides, poc_specialist, poc_writer, profile_name, with_from_env)
 from protocol import sdk_hooks
 
 # The subagent tool was called "Task" in older Claude Code versions.
@@ -112,7 +112,8 @@ MODES = ("with-approval", "autonomous", "poc")
 
 def run_settings(mode: str, max_turns: int | None = None, max_budget_usd: float | None = None,
                  max_agent_calls: int | None = None, profile: str | None = None,
-                 models: list[str] | None = None) -> dict:
+                 models: list[str] | None = None, request: str | None = None,
+                 with_agents: list[str] | None = None) -> dict:
     """Plain settings for one run, without the SDK, so they can be tested offline.
 
     Every mode, POC included, starts at the orchestrator: it is the system prompt and the
@@ -120,11 +121,15 @@ def run_settings(mode: str, max_turns: int | None = None, max_budget_usd: float 
     profile (config/models.yaml), then POC mode (workflows/poc.yaml), which swaps in cheap
     settings, narrows the subagents to the implementers listed there plus the POC record
     writer, caps the specialist calls and reserves one call for the writer, and last the per-agent overrides (TEAM_MODEL_<AGENT> env vars, `models` as AGENT=MODEL).
+    On-demand specialists (`on_demand` in config.yaml) join only when the request needs
+    them or `with_agents`/TEAM_WITH names them (loader.active_agents).
     """
     if mode not in MODES:
         raise ValueError(f"mode must be one of {MODES}")
     profile = profile_name(profile)
-    team = apply_profile({"orchestrator": load_orchestrator(), **load_subagents()}, profile)
+    with_agents = [*with_from_env(), *(with_agents or [])]
+    subs = active_agents(load_subagents(), request, with_agents)
+    team = apply_profile({"orchestrator": load_orchestrator(), **subs}, profile)
     orch = team.pop("orchestrator")
     subagents = team
     budget = max_budget_usd
@@ -133,7 +138,8 @@ def run_settings(mode: str, max_turns: int | None = None, max_budget_usd: float 
         poc = load_poc()
         orch = apply_poc(orch, poc["orchestrator"])
         writer = poc["writer_agent"]
-        subagents = {**{n: poc_specialist(subagents[n], poc["specialist"]) for n in poc["specialists"]},
+        subagents = {**{n: poc_specialist(subagents[n], poc["specialist"])
+                        for n in poc["specialists"] if n in subagents},
                      writer: poc_writer(subagents[writer], poc["writer"])}
         reserved = {writer: 1}
         budget = budget if budget is not None else poc["max_budget_usd"]
@@ -158,13 +164,15 @@ def run_settings(mode: str, max_turns: int | None = None, max_budget_usd: float 
 
 def build_options(cwd: Path = BASE, mode: str = "with-approval", max_turns: int | None = None,
                   max_budget_usd: float | None = None, max_agent_calls: int | None = None,
-                  profile: str | None = None, models: list[str] | None = None):
+                  profile: str | None = None, models: list[str] | None = None,
+                  request: str | None = None, with_agents: list[str] | None = None):
     """The only place a run's SDK options are built: always the orchestrator, with its
     subagents, the protocol hooks and the optional limits."""
     from claude_agent_sdk import AgentDefinition, ClaudeAgentOptions, HookMatcher
     from bash_policy import sdk_hook
 
-    s = run_settings(mode, max_turns, max_budget_usd, max_agent_calls, profile, models)
+    s = run_settings(mode, max_turns, max_budget_usd, max_agent_calls, profile, models,
+                     request, with_agents)
     orch, subagents = s["orchestrator"], s["subagents"]
     agents = {
         name: AgentDefinition(
@@ -234,12 +242,14 @@ async def run_request(request: str, mode: str, cwd: Path = BASE,
                       max_turns: int | None = None, max_budget_usd: float | None = None,
                       on_message: Callable[[Any], None] | None = None,
                       max_agent_calls: int | None = None, profile: str | None = None,
-                      models: list[str] | None = None) -> RunRecord:
+                      models: list[str] | None = None,
+                      with_agents: list[str] | None = None) -> RunRecord:
     """Run one request through the orchestrator. `mode` is with-approval, autonomous or
     poc (see workflows/poc.md); the orchestrator receives it in the prompt."""
     from claude_agent_sdk import query
 
-    options = build_options(cwd, mode, max_turns, max_budget_usd, max_agent_calls, profile, models)
+    options = build_options(cwd, mode, max_turns, max_budget_usd, max_agent_calls, profile, models,
+                            request, with_agents)
     prompt = f"Mode: {mode}\n\nRequest:\n{request}"
     record = RunRecord()
     async for message in query(prompt=prompt, options=options):

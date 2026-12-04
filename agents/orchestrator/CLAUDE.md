@@ -47,6 +47,8 @@ Root cause routing: a bug or hotfix whose cause you cannot name from the report,
 
 Platform routing, one owner per app: web UI (`apps/web/`) -> `frontend-dev`; native iOS only, Swift/SwiftUI (`apps/ios/`) -> `ios-developer`; one cross-platform codebase for iOS and Android, React Native or Flutter (`apps/mobile/`) -> `mobile-dev`. "iOS app" with no other platform means native. Never call `ios-developer` and `mobile-dev` for the same app; call two platforms only when the spec marks both.
 
+On-demand specialists (`ios-developer`, `mobile-dev`) are in your Agent list only when the request needs them. If the work needs one that is missing, never hand its scope to another agent: stop and ask the human to rerun with `--with <agent>`.
+
 ## Delegation format
 @shared/delegation-brief.md
 

@@ -121,7 +121,13 @@ def _limits(name: str, cfg: dict) -> dict:
             raise ValueError(f"{name}: bash_allow is set but Bash is not in tools")
         if not bash_allow or not all(isinstance(p, str) and p.strip() for p in bash_allow):
             raise ValueError(f"{name}: bash_allow must be a non-empty list of command patterns")
-    return {"max_turns": max_turns, "effort": effort, "bash_allow": bash_allow}
+    on_demand = cfg.get("on_demand")
+    if on_demand is not None and (
+        not isinstance(on_demand, list) or not on_demand
+        or not all(isinstance(w, str) and w.strip() and w == w.lower() for w in on_demand)
+    ):
+        raise ValueError(f"{name}: on_demand must be a non-empty list of lowercase keywords")
+    return {"max_turns": max_turns, "effort": effort, "bash_allow": bash_allow, "on_demand": on_demand}
 
 
 def load_all(with_root: bool = True) -> dict:
@@ -191,6 +197,46 @@ def load_poc(path: Path = POC_CONFIG) -> dict:
         "max_agent_calls": calls,
         "max_budget_usd": budget,
     }
+
+
+SPEC_PATH = re.compile(r"docs/specs/[\w./-]+\.md")
+
+
+def request_text(request: str | None, base: Path = BASE) -> str:
+    """The request plus the text of any existing spec it names, lowercased, for keyword matching."""
+    if not request:
+        return ""
+    parts = [request]
+    for rel in SPEC_PATH.findall(request):
+        path = (base / rel).resolve()
+        if path.is_file() and base.resolve() in path.parents:
+            parts.append(path.read_text(encoding="utf-8"))
+    return "\n".join(parts).lower()
+
+
+def active_agents(agents: dict[str, dict], request: str | None = None,
+                  with_agents: list[str] | None = None, base: Path = BASE) -> dict[str, dict]:
+    """Drop on-demand specialists the run does not need, so their descriptions stay out of
+    the orchestrator's context. One is kept when it is named in `with_agents` (--with,
+    TEAM_WITH) or one of its `on_demand` keywords appears as a whole word in the request
+    or in a spec the request names."""
+    with_agents = set(with_agents or [])
+    unknown = with_agents - set(agents)
+    if unknown:
+        raise ValueError(f"--with: unknown agents {sorted(unknown)}")
+    text = request_text(request, base)
+    def needed(name: str, a: dict) -> bool:
+        words = a.get("on_demand")
+        if not words or name in with_agents:
+            return True
+        return any(re.search(rf"(?<![\w-]){re.escape(w)}(?![\w-])", text) for w in words)
+    return {n: a for n, a in agents.items() if needed(n, a)}
+
+
+def with_from_env(env: dict | None = None) -> list[str]:
+    """On-demand agents forced on by the TEAM_WITH env var (comma-separated)."""
+    env = os.environ if env is None else env
+    return [n.strip() for n in env.get("TEAM_WITH", "").split(",") if n.strip()]
 
 
 def apply_poc(agent: dict, overrides: dict) -> dict:

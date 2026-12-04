@@ -23,6 +23,19 @@ class CallCapTest(unittest.TestCase):
         self.assertIn("cap reached", cap.check("Agent"))
         self.assertEqual(cap.calls, 2)
 
+    def test_reserved_call_is_outside_the_cap_and_used_once(self):
+        cap = CallCap(1, {"tech-writer": 1})
+        self.assertIsNone(cap.check("Agent", "backend-dev"))
+        self.assertIn("cap reached", cap.check("Agent", "frontend-dev"))
+        self.assertIsNone(cap.check("Agent", "tech-writer"))
+        self.assertIn("reserved", cap.check("Agent", "tech-writer"))
+        # The writer first does not take the specialist's slot either.
+        cap = CallCap(1, {"tech-writer": 1})
+        self.assertIsNone(cap.check("Agent", "tech-writer"))
+        self.assertIsNone(cap.check("Agent", "backend-dev"))
+        with self.assertRaises(ValueError):
+            CallCap(1, {"tech-writer": -1})
+
     def test_zero_denies_every_agent_call(self):
         self.assertIsNotNone(CallCap(0).check("Agent"))
 
@@ -36,6 +49,10 @@ class CallCapTest(unittest.TestCase):
         out = asyncio.run(hook({"tool_name": "Agent"}, "t1", None))
         self.assertEqual(out["hookSpecificOutput"]["permissionDecision"], "deny")
         self.assertEqual(asyncio.run(hook({"tool_name": "Bash"}, "t2", None)), {})
+        hook = CallCap(0, {"tech-writer": 1}).sdk_hook()
+        writer = {"tool_name": "Agent", "tool_input": {"subagent_type": "tech-writer"}}
+        self.assertEqual(asyncio.run(hook(writer, "t3", None)), {})
+        self.assertEqual(asyncio.run(hook(writer, "t4", None))["hookSpecificOutput"]["permissionDecision"], "deny")
 
 
 class PocConfigTest(unittest.TestCase):
@@ -45,10 +62,15 @@ class PocConfigTest(unittest.TestCase):
         self.assertNotIn("Write", poc["orchestrator"]["tools"])
         self.assertEqual(poc["max_agent_calls"], 2)
         self.assertGreater(poc["max_budget_usd"], 0)
-        # Only implementers: no spec, review, test or docs agents in POC mode.
+        # Only implementers build: no spec, review or test agents in POC mode.
         self.assertTrue({"frontend-dev", "backend-dev"} <= set(poc["specialists"]))
         for name in ("product-manager", "architect", "code-reviewer", "qa-tester", "tech-writer"):
             self.assertNotIn(name, poc["specialists"])
+        # The tech-writer records every POC, cheaply.
+        self.assertEqual(poc["writer_agent"], "tech-writer")
+        self.assertEqual(poc["writer"]["model"], "haiku")
+        self.assertLessEqual(poc["writer"]["max_turns"], 10)
+        self.assertNotIn("Bash", poc["writer"]["tools"])
 
     def _write(self, text: str) -> Path:
         f = tempfile.NamedTemporaryFile("w", suffix=".yaml", delete=False)
@@ -57,13 +79,19 @@ class PocConfigTest(unittest.TestCase):
         return Path(f.name)
 
     def test_rejects_bad_values(self):
-        base = "specialists: [backend-dev]\nmax_agent_calls: 2\n"
+        base = "specialists: [backend-dev]\nmax_agent_calls: 2\nwriter: {agent: tech-writer}\n"
         with self.assertRaisesRegex(ValueError, "Agent tool"):
             load_poc(self._write(base + "orchestrator: {tools: [Read]}\n"))
         with self.assertRaisesRegex(ValueError, "specialists"):
-            load_poc(self._write("specialists: [nobody]\nmax_agent_calls: 2\n"))
+            load_poc(self._write("specialists: [nobody]\nmax_agent_calls: 2\nwriter: {agent: tech-writer}\n"))
         with self.assertRaisesRegex(ValueError, "max_agent_calls"):
-            load_poc(self._write("specialists: [backend-dev]\nmax_agent_calls: 0\n"))
+            load_poc(self._write("specialists: [backend-dev]\nmax_agent_calls: 0\nwriter: {agent: tech-writer}\n"))
+        with self.assertRaisesRegex(ValueError, "writer.agent"):
+            load_poc(self._write("specialists: [backend-dev]\nmax_agent_calls: 2\n"))
+        with self.assertRaisesRegex(ValueError, "also be a specialist"):
+            load_poc(self._write("specialists: [backend-dev]\nmax_agent_calls: 2\nwriter: {agent: backend-dev}\n"))
+        with self.assertRaisesRegex(ValueError, "Write tool"):
+            load_poc(self._write(base.replace("{agent: tech-writer}", "{agent: tech-writer, tools: [Read]}")))
         with self.assertRaisesRegex(ValueError, "max_budget_usd"):
             load_poc(self._write(base + "max_budget_usd: 0\n"))
         with self.assertRaisesRegex(ValueError, "effort"):
@@ -76,11 +104,16 @@ class PocConfigTest(unittest.TestCase):
         self.assertEqual(s["orchestrator"]["prompt"], orch["prompt"])
         self.assertIn("Mode: poc", s["orchestrator"]["prompt"])
         self.assertEqual(s["orchestrator"]["model"], "haiku")
-        self.assertEqual(set(s["subagents"]), set(load_poc()["specialists"]))
+        poc = load_poc()
+        self.assertEqual(set(s["subagents"]), set(poc["specialists"]) | {"tech-writer"})
         for a in s["subagents"].values():
             self.assertEqual(a["model"], "haiku")
             self.assertIn("POC mode (overrides", a["prompt"])
+        self.assertIn("poc/<slug>/README.md", s["subagents"]["tech-writer"]["prompt"])
+        self.assertNotIn("No test suite", s["subagents"]["tech-writer"]["prompt"])
         self.assertEqual(s["max_agent_calls"], 2)
+        self.assertEqual(s["reserved_calls"], {"tech-writer": 1})
+        self.assertEqual(run_settings("with-approval")["reserved_calls"], {})
         self.assertEqual(run_settings("poc", max_agent_calls=1)["max_agent_calls"], 1)
         self.assertEqual(run_settings("poc", max_agent_calls=9)["max_agent_calls"], 2)
         self.assertEqual(run_settings("poc", max_budget_usd=0.3)["max_budget_usd"], 0.3)
@@ -121,7 +154,7 @@ class OrchestratorOnlyTest(unittest.TestCase):
             opts = build_options(mode=mode)
             self.assertEqual(opts.system_prompt, load_orchestrator()["prompt"])
             self.assertIn("Agent", opts.allowed_tools)
-        self.assertEqual(set(build_options(mode="poc").agents), set(load_poc()["specialists"]))
+        self.assertEqual(set(build_options(mode="poc").agents), set(load_poc()["specialists"]) | {"tech-writer"})
 
 
 class CostCasesTest(unittest.TestCase):
@@ -148,6 +181,8 @@ class CostCasesTest(unittest.TestCase):
         # POC cases check routing: each idea must reach a specialist through the orchestrator.
         self.assertTrue(all(c.get("max_calls", 0) >= 1 for c in poc))
         self.assertIn("frontend-dev", {a for c in poc for a in c.get("must_invoke", [])})
+        # Every POC ends with a record by the tech-writer.
+        self.assertTrue(all("tech-writer" in c.get("must_invoke", []) for c in poc))
 
 
 if __name__ == "__main__":

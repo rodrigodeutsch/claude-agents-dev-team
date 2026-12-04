@@ -21,5 +21,6 @@ Every delegation is one JSON object and nothing else: it is the whole `prompt` o
 - `limits`: what NOT to do. `sources` (optional): allowed external sources.
 - `done_when`: verifiable checks (commands, checklist items). `budget`: maximum tool calls.
 - `findings` (fix loop only): the reviewer's finding objects copied verbatim, with `file:line`.
+- `reports` (POC record only, `workflows/poc.md`): the specialists' report objects copied verbatim, so the `tech-writer` records real results without a run file.
 
 Omit optional fields that would be empty. Paths are relative to the repository root.

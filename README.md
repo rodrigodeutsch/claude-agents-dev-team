@@ -9,7 +9,7 @@ CLAUDE.md                  shared rules (stack, conventions, file ownership)
 agents/<name>/CLAUDE.md    agent prompt
 agents/<name>/config.yaml  model, tools, description, limits
 config/models.yaml         model profiles: economy, balanced (default), max-quality
-shared/                    delegation format, output format, definition of done, POC rules
+shared/                    delegation format, output format, definition of done, POC rules and record
 workflows/                 feature, bugfix, refactor, hotfix, poc
 docs/                      specs, contracts, design, ADRs, runs (templates included)
 evals/cases.yaml           cases to test the orchestrator's triage
@@ -58,16 +58,17 @@ flowchart TB
         DEL["tech-writer"]
     end
 
-    subgraph POC["POC mode: haiku, max 2 calls, sequential"]
+    subgraph POC["POC mode: haiku, max 2 builders + 1 record, sequential"]
         direction LR
         PFE["frontend-dev<br/>(site, page, UI)"]
         PBE["backend-dev<br/>(API, script)"]
         POT["database-engineer<br/>ai-engineer<br/>devops-engineer"]
+        PTW["tech-writer, always last<br/>(POC record, reserved call)"]
     end
 
     O -- "JSON brief (paths only)" --> TEAM
     TEAM -- "JSON report" --> O
-    O -- "JSON brief, write: poc/slug/" --> POC
+    O -- "JSON brief, write: poc/slug/<br/>(record brief adds the reports)" --> POC
     POC -- "JSON report" --> O
 
     FILES[("Shared artifacts<br/>docs/specs, contracts, design, adr<br/>docs/runs/slug/status.md<br/>apps/, db/, tests/, infra/, poc/")]
@@ -82,7 +83,7 @@ flowchart TB
 | `small` | owner + `code-reviewer` (2; trivial bug 3) | no |
 | `standard` | the workflow's agents (3 to 6) | yes |
 | `large` | full `workflows/feature.md` | yes |
-| `--poc` | one implementer picked by the idea (two at most, one after the other) | no |
+| `--poc` | one implementer picked by the idea (two at most, one after the other), then `tech-writer` for the POC record | no |
 
 More diagrams (one delegation round trip, the feature, bugfix, hotfix and refactor flows): [docs/communication.md](docs/communication.md).
 
@@ -168,14 +169,16 @@ It takes the smaller size when unsure and sizes up only when an agent reports mo
 python orchestration/main.py "Raise the HTTP timeout to 10s" --max-agent-calls 2
 ```
 
-**3. POC mode for throwaway ideas:** still goes through the orchestrator, which reads `workflows/poc.md` and routes the idea to one specialist: a website or page to `frontend-dev`, an endpoint or script to `backend-dev`, a data model to `database-engineer`, an LLM feature to `ai-engineer`, a deploy setup to `devops-engineer`. Two specialists at most, one after the other. There is no spec, contract, gates, reviews, test suite or docs, and everything runs on cheap settings: it optimizes cost, not speed. Code goes under `poc/<slug>/`, and the specialist runs one smoke check and reports the real result.
+**3. POC mode for throwaway ideas:** still goes through the orchestrator, which reads `workflows/poc.md` and routes the idea to one specialist: a website or page to `frontend-dev`, an endpoint or script to `backend-dev`, a data model to `database-engineer`, an LLM feature to `ai-engineer`, a deploy setup to `devops-engineer`. Two specialists at most, one after the other. There is no spec, contract, gates, reviews or test suite, and everything runs on cheap settings: it optimizes cost, not speed. Code goes under `poc/<slug>/`, and the specialist runs one smoke check and reports the real result.
+
+Every POC then ends with one cheap `tech-writer` call, because a POC is the work most worth recording: the code may be thrown away, but what was tried and learned should not be. It writes `poc/<slug>/README.md` from the specialists' JSON reports (passed verbatim in the brief's `reports`), following `shared/poc-record.md`: the idea, what was built and faked, how to run it, real results, learnings, and a verdict (`continue`, `drop` or `inconclusive`) with the next step. It is recorded even when the idea failed.
 
 ```
 python orchestration/main.py "POC: QR code endpoint for any URL" --poc
 python orchestration/main.py --dry-run --poc                     # show the POC settings
 ```
 
-Settings live in `workflows/poc.yaml`: orchestrator and specialists on `haiku`, only the five implementers available, `max_agent_calls: 2` enforced by a hook, and `max_budget_usd: 1.0` for the whole run unless you pass `--max-budget-usd`. Specialists get `shared/poc-rules.md` appended to their prompt, which overrides their test, lint and ownership rules for that run. If an idea survives, run it again without `--poc`.
+Settings live in `workflows/poc.yaml`: orchestrator and specialists on `haiku`, only the five implementers available to build, `max_agent_calls: 2` for them enforced by a hook, plus one reserved call for the `writer` (`tech-writer` on `haiku`, 8 turns, Read/Glob/Write only) that never takes a builder's slot and cannot be repeated, and `max_budget_usd: 1.2` for the whole run, record included, unless you pass `--max-budget-usd`. Specialists get `shared/poc-rules.md` appended to their prompt, which overrides their test, lint and ownership rules for that run; the writer gets `shared/poc-record.md`, which limits it to the one record file. If an idea survives, run it again without `--poc`.
 
 **4. Model profiles:** every agent's model is set in one place. `agents/<name>/config.yaml` holds the defaults, and `config/models.yaml` defines profiles that change only what differs:
 
@@ -207,7 +210,7 @@ python orchestration/evals.py --profile economy --profile balanced --max-budget-
 
 It prints one line per profile: cases passed (`must_invoke`, `must_not_invoke`, `max_calls`), cost, and from the subagents' own JSON reports how many were not `done` and how many `checks` (tests, lint) failed. Results go to `evals/results/`.
 
-**Measure it:** `evals/cases.yaml` has sizing cases (`answer-only`, `tiny-doc-edit`, `small-change`) that fail when the orchestrator calls more agents than `max_calls`, and POC cases (`poc: true`) that check the orchestrator routed the idea to the right specialist (`must_invoke`) and compare their cost with the full flow.
+**Measure it:** `evals/cases.yaml` has sizing cases (`answer-only`, `tiny-doc-edit`, `small-change`) that fail when the orchestrator calls more agents than `max_calls`, and POC cases (`poc: true`) that check the orchestrator routed the idea to the right specialist and closed with the `tech-writer` record (`must_invoke`), and compare their cost with the full flow.
 
 ## Maintenance
 

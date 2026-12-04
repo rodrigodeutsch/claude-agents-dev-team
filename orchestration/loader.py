@@ -144,6 +144,7 @@ def load_subagents() -> dict:
 
 POC_CONFIG = BASE / "workflows" / "poc.yaml"
 POC_RULES = BASE / "shared" / "poc-rules.md"
+POC_RECORD = BASE / "shared" / "poc-record.md"
 
 
 def load_poc(path: Path = POC_CONFIG) -> dict:
@@ -151,7 +152,9 @@ def load_poc(path: Path = POC_CONFIG) -> dict:
 
     POC is a mode of the orchestrator, not a separate agent: this returns overrides for
     the orchestrator (`orchestrator`), the specialists it may call (`specialists`) and
-    their shared overrides (`specialist`), plus `max_agent_calls` and `max_budget_usd`.
+    their shared overrides (`specialist`), the agent that writes the POC record and its
+    overrides (`writer`, with `agent`), plus `max_agent_calls` (specialist calls; the
+    writer has one reserved call on top) and `max_budget_usd`.
     """
     cfg = yaml.safe_load(path.read_text(encoding="utf-8"))
     orch = cfg.get("orchestrator") or {}
@@ -169,12 +172,22 @@ def load_poc(path: Path = POC_CONFIG) -> dict:
     if budget is not None and (not isinstance(budget, (int, float)) or budget <= 0):
         raise ValueError("poc.yaml: max_budget_usd must be a positive number")
     spec = cfg.get("specialist") or {}
-    for part, values in (("orchestrator", orch), ("specialist", spec)):
+    writer = dict(cfg.get("writer") or {})
+    writer_name = writer.pop("agent", None)
+    if writer_name not in known:
+        raise ValueError(f"poc.yaml: writer.agent must be an agent; got {writer_name!r}")
+    if writer_name in specialists:
+        raise ValueError("poc.yaml: the writer must not also be a specialist; it has its own reserved call")
+    if "Write" not in writer.get("tools", ["Write"]):
+        raise ValueError("poc.yaml: the writer needs the Write tool to save the POC record")
+    for part, values in (("orchestrator", orch), ("specialist", spec), ("writer", writer)):
         _limits(f"poc.yaml {part}", {"tools": values.get("tools", []), **values})
     return {
         "orchestrator": orch,
         "specialists": specialists,
         "specialist": spec,
+        "writer_agent": writer_name,
+        "writer": writer,
         "max_agent_calls": calls,
         "max_budget_usd": budget,
     }
@@ -193,6 +206,13 @@ def poc_specialist(agent: dict, overrides: dict) -> dict:
     """A specialist for POC mode: cheap settings and the POC rules appended to its prompt."""
     out = apply_poc(agent, overrides)
     out["prompt"] = agent["prompt"].rstrip() + "\n\n" + POC_RULES.read_text(encoding="utf-8")
+    return out
+
+
+def poc_writer(agent: dict, overrides: dict) -> dict:
+    """The POC record writer: cheap settings and shared/poc-record.md appended to its prompt."""
+    out = apply_poc(agent, overrides)
+    out["prompt"] = agent["prompt"].rstrip() + "\n\n" + POC_RECORD.read_text(encoding="utf-8")
     return out
 
 

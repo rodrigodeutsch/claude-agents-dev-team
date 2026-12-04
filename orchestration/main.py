@@ -32,6 +32,7 @@ def describe(name: str, a: dict) -> str:
 def dry_run(poc: bool = False, profile: str | None = None, models: list[str] | None = None):
     s = run_settings("poc" if poc else "with-approval", profile=profile, models=models)
     print(f"mode={s['mode']} profile={s['profile']} max_agent_calls={s['max_agent_calls'] or '-'} "
+          f"reserved_calls={s['reserved_calls'] or '-'} "
           f"max_budget_usd={s['max_budget_usd'] or '-'}")
     print(describe("orchestrator", s["orchestrator"]))
     for name, a in s["subagents"].items():

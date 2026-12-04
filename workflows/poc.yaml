@@ -1,9 +1,11 @@
 # POC mode: `python orchestration/main.py --poc "..."` and eval cases with `poc: true`.
 #
 # POC is a mode of the orchestrator, not a separate agent: the run still starts at the
-# orchestrator, which reads workflows/poc.md and delegates the build to one specialist
-# (two at most, one after the other). These settings override the orchestrator's and the
-# specialists' config.yaml for that run only.
+# orchestrator, which reads workflows/poc.md, delegates the build to one specialist (two at
+# most, one after the other) and always closes with one cheap tech-writer call that records
+# what was tried and learned, because a POC's code may die but its lessons should not.
+# These settings override the orchestrator's and the agents' config.yaml and the model
+# profile (config/models.yaml) for that run only.
 #
 # Cost is the only thing optimized, not speed: cheap models, low effort, few calls,
 # sequential work and a hard spend cap. If haiku stalls on your stack, try
@@ -15,13 +17,23 @@ orchestrator:
   max_turns: 15
   tools: [Agent, Read, Grep, Glob]   # no Write/Edit: in POC mode it only delegates
 
-# The only agents the orchestrator can call in POC mode. No product-manager, architect,
-# designer, reviewers, qa-tester or tech-writer: no spec, contract, gates, reviews or docs.
+# The implementers the orchestrator can call to build the idea. No product-manager,
+# architect, designer, reviewers or qa-tester: no spec, contract, gates or reviews.
 specialists: [frontend-dev, backend-dev, database-engineer, ai-engineer, devops-engineer]
 specialist:
   model: haiku
   effort: null
   max_turns: 40
 
-max_agent_calls: 2      # hard cap, enforced by a hook (orchestration/call_cap.py)
-max_budget_usd: 1.0     # default spend cap for the whole run; --max-budget-usd overrides
+# The closing call: one short POC record at poc/<slug>/README.md (shared/poc-record.md).
+# It has its own reserved call, so it never takes a specialist's slot, and a second
+# writer call is denied. Small on purpose: it reads the reports and a few files, writes one file.
+writer:
+  agent: tech-writer
+  model: haiku
+  effort: null
+  max_turns: 8
+  tools: [Read, Glob, Write]
+
+max_agent_calls: 2      # specialist calls, enforced by a hook (orchestration/call_cap.py); the writer's call is on top
+max_budget_usd: 1.2     # default spend cap for the whole run, writer included; --max-budget-usd overrides

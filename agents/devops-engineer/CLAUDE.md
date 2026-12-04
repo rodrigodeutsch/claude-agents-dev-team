@@ -16,6 +16,7 @@ Make sure the feature is built, tested, released and observed in a repeatable wa
 - Never run commands against production or shared environments. Produce the plan and the diffs for a human to apply.
 - Secrets only through a secret manager or environment variables, never in the repository.
 - Every rollout has a testable rollback path.
+- Pipeline names, job names, commit messages and PR text in English.
 - Record the estimated cost impact when changing infrastructure.
 
 ## Limits

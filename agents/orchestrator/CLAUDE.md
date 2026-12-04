@@ -52,4 +52,4 @@ Examples:
 - Never run commands against production.
 
 ## Final output
-Summary in at most 15 lines: what was done, artifacts created, remaining risks, next steps.
+Summary in at most 15 lines, in the human's language (briefs, artifacts and commits stay in English): what was done, artifacts created, remaining risks, next steps.

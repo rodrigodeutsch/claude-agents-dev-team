@@ -15,11 +15,20 @@ from loader import load_orchestrator, load_subagents
 from runner import format_usage, run_request
 
 
+def describe(name: str, a: dict) -> str:
+    line = (
+        f"{name:<18} model={a['model']:<7} max_turns={a['max_turns'] or '-':<3} "
+        f"effort={a['effort'] or '-':<6} tools={a['tools']}  prompt={len(a['prompt'])} chars"
+    )
+    if a["bash_allow"]:
+        line += f"\n{'':<18} bash_allow={a['bash_allow']}"
+    return line
+
+
 def dry_run():
-    orch = load_orchestrator()
-    print(f"orchestrator  model={orch['model']:<7} tools={orch['tools']}  prompt={len(orch['prompt'])} chars")
+    print(describe("orchestrator", load_orchestrator()))
     for name, a in load_subagents().items():
-        print(f"{name:<18} model={a['model']:<7} tools={a['tools']}  prompt={len(a['prompt'])} chars")
+        print(describe(name, a))
 
 
 async def run(request: str, mode: str, usage_out: Path | None,
@@ -39,7 +48,7 @@ def main():
     p.add_argument("--mode", choices=["with-approval", "autonomous"], default="with-approval")
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--usage-out", type=Path, help="write agents, tokens and cost as JSON")
-    p.add_argument("--max-turns", type=int)
+    p.add_argument("--max-turns", type=int, help="override the orchestrator's max_turns from config.yaml")
     p.add_argument("--max-budget-usd", type=float)
     args = p.parse_args()
 

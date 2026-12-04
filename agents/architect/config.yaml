@@ -1,3 +1,5 @@
 model: opus
 tools: [Read, Grep, Glob, Write, WebSearch]
 description: "Defines the technical solution contract-first: API contract, task breakdown and ADRs. Use in Phase 2."
+max_turns: 30
+effort: high

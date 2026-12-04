@@ -7,7 +7,7 @@ One orchestrator and 12 subagents covering product, design, front-end, back-end,
 ```
 CLAUDE.md                  shared rules (stack, conventions, file ownership)
 agents/<name>/CLAUDE.md    agent prompt
-agents/<name>/config.yaml  model, tools, description
+agents/<name>/config.yaml  model, tools, description, limits
 shared/                    delegation format, output format, definition of done
 workflows/                 feature, bugfix, refactor, hotfix
 docs/                      specs, contracts, design, ADRs, runs (templates included)
@@ -60,7 +60,7 @@ python orchestration/evals.py --case simple-bugfix --max-budget-usd 2
 python orchestration/evals.py                                    # all cases
 ```
 
-Each case runs in a temporary copy of the repo, in `autonomous` mode by default (with approval, the run stops at G1 and later agents never run). For each case the runner records the subagents invoked (from `Agent` tool calls), tokens per model and cost from the SDK result message, and checks `must_invoke` and `must_not_invoke`. `gates` and `notes` are reported as unchecked. Results are saved to `evals/results/<timestamp>.json` (git-ignored) and the exit code is 1 if any case fails. Offline tests: `python -m unittest discover orchestration`.
+Each case runs in a temporary copy of the repo, in `autonomous` mode by default (with approval, the run stops at G1 and later agents never run). For each case the runner records the subagents invoked (from `Agent` tool calls), tokens per model and cost from the SDK result message, and checks `must_invoke`, `must_not_invoke` and `max_calls` (total subagent calls, repeats included). `gates`, `notes` and `tier` are reported as unchecked. Results are saved to `evals/results/<timestamp>.json` (git-ignored) and the exit code is 1 if any case fails. Offline tests: `python -m unittest discover orchestration`.
 
 `loader.py` joins the root `CLAUDE.md` with the agent's own and expands lines like `@shared/file.md`. It does not depend on the SDK; `main.py` converts the result into `AgentDefinition`. Check the field names in the [SDK reference](https://code.claude.com/docs/en/agent-sdk/subagents), as they vary between versions.
 
@@ -70,7 +70,19 @@ Each case runs in a temporary copy of the repo, in `autonomous` mode by default 
 python orchestration/export_native.py
 ```
 
-Generates `.claude/agents/<name>.md` for the 12 subagents. The orchestrator is the main session: copy `agents/orchestrator/CLAUDE.md` into the project's `CLAUDE.md`.
+Generates `.claude/agents/<name>.md` for the 12 subagents, with `maxTurns`, `effort` and, for agents with `bash_allow`, a PreToolUse hook. The orchestrator is the main session: copy `agents/orchestrator/CLAUDE.md` into the project's `CLAUDE.md`.
+
+### Limits per agent
+
+Each `config.yaml` can set:
+
+| Key | Effect | SDK (`main.py`) | Native export |
+|---|---|---|---|
+| `max_turns` | Caps the agent's agentic turns, so a stuck loop stops | `maxTurns` / `max_turns` | `maxTurns` |
+| `effort` | `low` to `max`; drives how much the model thinks. Leave it out for models without effort support (haiku) | `effort` | `effort` |
+| `bash_allow` | Restricts Bash to these command patterns | PreToolUse hook on the session | PreToolUse hook in frontmatter |
+
+`tools` cannot hold patterns like `Bash(git diff *)`: listing Bash grants all of it. So `bash_allow` is enforced by `orchestration/bash_policy.py`, which also refuses chaining (`;`, `&&`, `|`), redirects, substitutions and write flags (`--output`, `--fix`). The reviewers use it to stay on `git diff`/`log`/`show` and linters; add your stack's tools to their lists. Tests: `python -m unittest discover orchestration`.
 
 ## Design principles
 

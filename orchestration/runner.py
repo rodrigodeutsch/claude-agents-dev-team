@@ -61,33 +61,47 @@ def agent_calls(content: list[Any]) -> list[str]:
     return names
 
 
+def optional(**fields) -> dict:
+    """Drop unset fields so the SDK/CLI defaults apply."""
+    return {k: v for k, v in fields.items() if v is not None}
+
+
 def build_options(cwd: Path = BASE, max_turns: int | None = None,
                   max_budget_usd: float | None = None):
-    from claude_agent_sdk import AgentDefinition, ClaudeAgentOptions
+    """SDK options from agents/*/config.yaml. `max_turns` overrides the orchestrator's config."""
+    from claude_agent_sdk import AgentDefinition, ClaudeAgentOptions, HookMatcher
+    from bash_policy import sdk_hook
 
     orch = load_orchestrator()
+    subagents = load_subagents()
     agents = {
         name: AgentDefinition(
             description=a["description"],
             prompt=a["prompt"],
             tools=a["tools"],
             model=a["model"],
+            **optional(maxTurns=a["max_turns"], effort=a["effort"]),
         )
-        for name, a in load_subagents().items()
+        for name, a in subagents.items()
     }
-    extra = {}
-    if max_turns is not None:
-        extra["max_turns"] = max_turns
-    if max_budget_usd is not None:
-        extra["max_budget_usd"] = max_budget_usd
+    # `tools` cannot hold patterns like Bash(git diff *), so per-agent Bash
+    # allow-lists are enforced by a session hook that also sees subagent calls.
+    policies = {n: a["bash_allow"] for n, a in subagents.items() if a["bash_allow"]}
+    hooks = sdk_hooks()  # enforce the JSON brief/report protocol (docs/protocol.md)
+    if policies:
+        hooks["PreToolUse"].append(HookMatcher(matcher="Bash", hooks=[sdk_hook(policies)]))
     return ClaudeAgentOptions(
         system_prompt=orch["prompt"],
         agents=agents,
         allowed_tools=orch["tools"],
         model=orch["model"],
         cwd=str(cwd),
-        hooks=sdk_hooks(),  # enforce the JSON brief/report protocol (docs/protocol.md)
-        **extra,
+        **optional(
+            max_turns=max_turns if max_turns is not None else orch["max_turns"],
+            max_budget_usd=max_budget_usd,
+            effort=orch["effort"],
+            hooks=hooks,
+        ),
     )
 
 

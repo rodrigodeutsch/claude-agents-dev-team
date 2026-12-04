@@ -1,5 +1,6 @@
-model: opus
+# Routing, sizing and gates follow written rules: Sonnet is enough. Opus: --profile max-quality.
+model: sonnet
 tools: [Agent, Read, Grep, Glob, Write, Edit]
 description: "Tech lead of the team. Triage, delegation, gates and consolidation. Never writes product code."
 max_turns: 80
-effort: high
+effort: medium

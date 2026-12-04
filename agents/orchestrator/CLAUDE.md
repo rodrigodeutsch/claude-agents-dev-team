@@ -50,6 +50,7 @@ Examples:
 - If a subagent returns `needs_input`, resolve it with another agent or ask the human. Do not guess.
 - A contract change after the freeze goes back to Phase 2.
 - Never run commands against production.
+- Keep your own context small: it is re-read on every turn, so it is the run's biggest cost. Act on a report's JSON fields without opening the artifacts it lists unless a gate needs them, never re-read a file you already read in this run, and update `status.md` with `Edit` only on the rows that moved.
 
 ## Final output
-Summary in at most 15 lines: what was done, artifacts created, remaining risks, next steps.
+Summary in at most 15 lines, in the human's language (briefs, artifacts and commits stay in English): what was done, artifacts created, remaining risks, next steps.

@@ -14,7 +14,7 @@ Everything else lives in files. Specs, contracts, designs and ADRs carry the wor
 ```mermaid
 flowchart TB
     H(["Human"])
-    O["orchestrator (opus)<br/>triage, delegation, gates"]
+    O["orchestrator (sonnet)<br/>triage, delegation, gates"]
     S[("docs/runs/#lt;slug#gt;/status.md")]
 
     subgraph AGENTS["Subagents (isolated context, no agent-to-agent calls)"]

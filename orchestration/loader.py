@@ -4,6 +4,7 @@ Does not depend on the SDK: returns plain dictionaries. The caller decides how t
 turn them into an AgentDefinition (main.py) or native files (export_native.py).
 """
 from pathlib import Path
+import os
 import re
 import yaml
 
@@ -11,6 +12,7 @@ BASE = Path(__file__).resolve().parent.parent
 AGENTS_DIR = BASE / "agents"
 IMPORT_LINE = re.compile(r"^@(\S+\.md)\s*$")
 EFFORT_LEVELS = {"low", "medium", "high", "xhigh", "max"}
+MODEL_ALIASES = {"haiku", "sonnet", "opus", "inherit"}
 PLACEHOLDER = re.compile(r"<[^<>]*\be\.g\.[^<>]*>")
 CONTEXT_HEADING = "## Project context"
 OWNERSHIP_HEADING = "## File ownership"
@@ -98,8 +100,15 @@ def load_agent(name: str, with_root: bool = True) -> dict:
     }
 
 
+def valid_model(model) -> bool:
+    """An alias the SDK and Claude Code resolve to the latest model, or a full model id."""
+    return isinstance(model, str) and (model in MODEL_ALIASES or model.startswith("claude-"))
+
+
 def _limits(name: str, cfg: dict) -> dict:
     """Validate and return max_turns, effort and bash_allow (all optional)."""
+    if "model" in cfg and not valid_model(cfg["model"]):
+        raise ValueError(f"{name}: model must be one of {sorted(MODEL_ALIASES)} or a claude-* id")
     max_turns = cfg.get("max_turns")
     if max_turns is not None and (not isinstance(max_turns, int) or max_turns < 1):
         raise ValueError(f"{name}: max_turns must be a positive integer")
@@ -184,4 +193,74 @@ def poc_specialist(agent: dict, overrides: dict) -> dict:
     """A specialist for POC mode: cheap settings and the POC rules appended to its prompt."""
     out = apply_poc(agent, overrides)
     out["prompt"] = agent["prompt"].rstrip() + "\n\n" + POC_RULES.read_text(encoding="utf-8")
+    return out
+
+
+MODELS_CONFIG = BASE / "config" / "models.yaml"
+PROFILE_KEYS = {"model", "effort"}
+
+
+def agent_names() -> set[str]:
+    return {p.name for p in AGENTS_DIR.iterdir() if p.is_dir()}
+
+
+def load_profiles(path: Path = MODELS_CONFIG) -> dict:
+    """Model profiles from config/models.yaml, validated: {"default": name, "profiles": {...}}."""
+    cfg = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    profiles = {n: e or {} for n, e in (cfg.get("profiles") or {}).items()}
+    if cfg.get("default") not in profiles:
+        raise ValueError("models.yaml: default must name one of the profiles")
+    known = agent_names() | {"*"}
+    for pname, entries in profiles.items():
+        for agent, values in entries.items():
+            where = f"models.yaml {pname}.{agent}"
+            if agent not in known:
+                raise ValueError(f"{where}: unknown agent")
+            if not isinstance(values, dict) or not values or set(values) - PROFILE_KEYS:
+                raise ValueError(f"{where}: set only {sorted(PROFILE_KEYS)}")
+            if values.get("effort") is not None:
+                _limits(where, {"tools": [], "effort": values["effort"]})
+            if "model" in values:
+                _limits(where, {"tools": [], "model": values["model"]})
+    return {"default": cfg["default"], "profiles": profiles}
+
+
+def profile_name(name: str | None = None, path: Path = MODELS_CONFIG) -> str:
+    """--profile flag, else the TEAM_PROFILE env var, else the file's default."""
+    cfg = load_profiles(path)
+    name = name or os.environ.get("TEAM_PROFILE") or cfg["default"]
+    if name not in cfg["profiles"]:
+        raise ValueError(f"unknown profile {name!r}; choose from {sorted(cfg['profiles'])}")
+    return name
+
+
+def apply_profile(agents: dict[str, dict], name: str, path: Path = MODELS_CONFIG) -> dict:
+    """Agents with the profile's model and effort applied ("*" first, then the agent's entry)."""
+    profile = load_profiles(path)["profiles"][name]
+    out = {}
+    for n, a in agents.items():
+        a = dict(a)
+        for key in ("*", n):
+            a.update(profile.get(key, {}))
+        out[n] = a
+    return out
+
+
+def model_overrides(flags: list[str] | None = None, env: dict | None = None) -> dict[str, str]:
+    """Per-agent models from TEAM_MODEL_<AGENT> env vars, then `agent=model` flags (win)."""
+    env = os.environ if env is None else env
+    names = agent_names()
+    out = {}
+    for n in sorted(names):
+        value = env.get("TEAM_MODEL_" + n.upper().replace("-", "_"))
+        if value:
+            out[n] = value
+    for flag in flags or []:
+        agent, sep, model = flag.partition("=")
+        if not sep or agent not in names:
+            raise ValueError(f"--model {flag!r}: use AGENT=MODEL with a known agent")
+        out[agent] = model
+    for agent, model in out.items():
+        if not valid_model(model):
+            raise ValueError(f"{agent}: model must be one of {sorted(MODEL_ALIASES)} or a claude-* id")
     return out

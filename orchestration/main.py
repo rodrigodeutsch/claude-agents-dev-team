@@ -5,7 +5,10 @@ Usage:
   python orchestration/main.py "Add Google login" --usage-out run.json
   python orchestration/main.py "QR code endpoint for any URL" --poc   # orchestrator in cheap POC mode
   python orchestration/main.py "Fix the Save button" --max-agent-calls 3
+  python orchestration/main.py "Fix the Save button" --profile economy   # config/models.yaml
+  python orchestration/main.py "Add Google login" --model architect=sonnet --model orchestrator=opus
   python orchestration/main.py --dry-run     # only validates and lists the agents
+  python orchestration/main.py --dry-run --profile max-quality   # models a profile would use
 """
 import argparse
 import asyncio
@@ -26,9 +29,9 @@ def describe(name: str, a: dict) -> str:
     return line
 
 
-def dry_run(poc: bool = False):
-    s = run_settings("poc" if poc else "with-approval")
-    print(f"mode={s['mode']} max_agent_calls={s['max_agent_calls'] or '-'} "
+def dry_run(poc: bool = False, profile: str | None = None, models: list[str] | None = None):
+    s = run_settings("poc" if poc else "with-approval", profile=profile, models=models)
+    print(f"mode={s['mode']} profile={s['profile']} max_agent_calls={s['max_agent_calls'] or '-'} "
           f"max_budget_usd={s['max_budget_usd'] or '-'}")
     print(describe("orchestrator", s["orchestrator"]))
     for name, a in s["subagents"].items():
@@ -37,9 +40,9 @@ def dry_run(poc: bool = False):
 
 async def run(request: str, mode: str, usage_out: Path | None,
               max_turns: int | None, max_budget_usd: float | None,
-              max_agent_calls: int | None):
+              max_agent_calls: int | None, profile: str | None, models: list[str] | None):
     record = await run_request(request, mode, max_turns=max_turns, max_budget_usd=max_budget_usd,
-                               max_agent_calls=max_agent_calls)
+                               max_agent_calls=max_agent_calls, profile=profile, models=models)
     print(record.result or "")
     # Usage goes to stderr so stdout stays just the orchestrator's answer.
     print(f"\n[agents] {', '.join(record.agents_invoked) or 'none'}", file=sys.stderr)
@@ -61,13 +64,19 @@ def main():
     p.add_argument("--poc", action="store_true",
                    help="cheap POC mode: the orchestrator delegates to one specialist, no gates "
                         "(workflows/poc.yaml)")
+    p.add_argument("--profile", help="model profile from config/models.yaml: economy, balanced, "
+                                     "max-quality (default: TEAM_PROFILE or the file's default)")
+    p.add_argument("--model", action="append", metavar="AGENT=MODEL",
+                   help="override one agent's model, e.g. orchestrator=opus (repeatable; "
+                        "wins over the profile, POC mode and TEAM_MODEL_<AGENT>)")
     args = p.parse_args()
 
     if args.dry_run:
-        dry_run(args.poc)
+        dry_run(args.poc, args.profile, args.model)
     elif args.request:
         asyncio.run(run(args.request, "poc" if args.poc else args.mode, args.usage_out,
-                        args.max_turns, args.max_budget_usd, args.max_agent_calls))
+                        args.max_turns, args.max_budget_usd, args.max_agent_calls,
+                        args.profile, args.model))
     else:
         p.error("provide a request or use --dry-run")
 

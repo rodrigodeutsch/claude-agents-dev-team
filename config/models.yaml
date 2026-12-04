@@ -1,0 +1,35 @@
+# Model per agent, by profile. One place to make the team cheaper or stronger.
+#
+# Each agent's defaults live in agents/<name>/config.yaml. A profile lists only what it
+# changes: `model` (haiku, sonnet, opus, inherit or a full model id) and `effort` (low to
+# max, or null to drop it). "*" applies to every agent, then an agent's own entry wins.
+#
+# Pick a profile per run, highest priority last:
+#   default below < TEAM_PROFILE env var < --profile flag
+# and override single agents on top of the profile (and of workflows/poc.yaml):
+#   TEAM_MODEL_<AGENT>=opus env var (TEAM_MODEL_CODE_REVIEWER) < --model code-reviewer=opus
+#
+# Trade-offs and estimated cost per profile: README.md, "Choosing models".
+# Compare profiles with data: python orchestration/evals.py --profile economy --profile balanced
+
+default: balanced
+
+profiles:
+  # Haiku everywhere except the agents whose mistakes cost the most to undo: the
+  # architect (contract and task breakdown) and the two reviewers that catch the
+  # implementers' mistakes. Largest saving; check routing with the evals first.
+  economy:
+    "*": {model: haiku, effort: null}
+    architect: {model: sonnet, effort: medium}
+    code-reviewer: {model: sonnet, effort: medium}
+    security-reviewer: {model: sonnet, effort: medium}
+
+  # agents/*/config.yaml as is: Sonnet for the orchestrator and the specialists, Opus
+  # only for the architect (one call per standard or large run), Haiku for docs.
+  balanced: {}
+
+  # Opus where judgment dominates: routing and gates, the contract, and both reviews.
+  max-quality:
+    orchestrator: {model: opus, effort: high}
+    code-reviewer: {model: opus}
+    security-reviewer: {model: opus}

@@ -10,7 +10,8 @@ from pathlib import Path
 from typing import Any, Callable
 
 from call_cap import CallCap
-from loader import BASE, apply_poc, load_orchestrator, load_poc, load_subagents, poc_specialist
+from loader import (BASE, apply_poc, apply_profile, load_orchestrator, load_poc, load_subagents,
+                    model_overrides, poc_specialist, profile_name)
 from protocol import sdk_hooks
 
 # The subagent tool was called "Task" in older Claude Code versions.
@@ -32,6 +33,10 @@ class RunRecord:
     model_usage: dict[str, Any] = field(default_factory=dict)  # per model, includes subagents
     permission_denials: int = 0
     session_id: str | None = None
+    # One entry per subagent report: {"agent", "status", "failed_checks"}; status "invalid"
+    # when the report is not valid JSON. A quality signal for comparing model profiles.
+    reports: list[dict[str, Any]] = field(default_factory=list)
+    agent_call_ids: dict[str, str] = field(default_factory=dict)  # tool_use id -> agent
 
     @property
     def unique_agents(self) -> list[str]:
@@ -46,8 +51,17 @@ class RunRecord:
                 totals[k] += int(m.get(k) or 0)
         return totals
 
+    def report_stats(self) -> dict[str, int]:
+        return {
+            "reports": len(self.reports),
+            "not_done": sum(r["status"] != "done" for r in self.reports),
+            "failed_checks": sum(r["failed_checks"] for r in self.reports),
+        }
+
     def to_dict(self) -> dict[str, Any]:
         d = asdict(self)
+        d.pop("agent_call_ids")
+        d["report_stats"] = self.report_stats()
         d["unique_agents"] = self.unique_agents
         d["total_tokens"] = self.total_tokens()
         return d
@@ -62,6 +76,32 @@ def agent_calls(content: list[Any]) -> list[str]:
     return names
 
 
+def tool_texts(content: Any) -> list[str]:
+    """Text parts of a tool result, given as a string or a list of content blocks."""
+    if isinstance(content, str):
+        return [content]
+    texts = []
+    for block in content or []:
+        text = block.get("text") if isinstance(block, dict) else getattr(block, "text", None)
+        if text:
+            texts.append(text)
+    return texts
+
+
+def summarize_report(agent: str, content: Any) -> dict[str, Any]:
+    """Status and failed checks of a subagent's JSON report. The CLI may add its own text
+    block (usage, agent id) to the Agent tool result, so each block is tried on its own."""
+    from protocol import ProtocolError, parse_report
+    for text in tool_texts(content):
+        try:
+            report = parse_report(text)
+        except ProtocolError:
+            continue
+        failed = sum(not c.get("ok") for c in report.get("checks", []))
+        return {"agent": agent, "status": report["status"], "failed_checks": failed}
+    return {"agent": agent, "status": "invalid", "failed_checks": 0}
+
+
 def optional(**fields) -> dict:
     """Drop unset fields so the SDK/CLI defaults apply."""
     return {k: v for k, v in fields.items() if v is not None}
@@ -71,17 +111,22 @@ MODES = ("with-approval", "autonomous", "poc")
 
 
 def run_settings(mode: str, max_turns: int | None = None, max_budget_usd: float | None = None,
-                 max_agent_calls: int | None = None) -> dict:
+                 max_agent_calls: int | None = None, profile: str | None = None,
+                 models: list[str] | None = None) -> dict:
     """Plain settings for one run, without the SDK, so they can be tested offline.
 
     Every mode, POC included, starts at the orchestrator: it is the system prompt and the
-    only agent with the Agent tool. POC mode (workflows/poc.yaml) swaps in cheap settings,
-    narrows the subagents to the implementers listed there and caps the calls.
+    only agent with the Agent tool. Models come from agents/*/config.yaml, then the model
+    profile (config/models.yaml), then POC mode (workflows/poc.yaml), which swaps in cheap
+    settings, narrows the subagents to the implementers listed there and caps the calls,
+    and last the per-agent overrides (TEAM_MODEL_<AGENT> env vars, `models` as AGENT=MODEL).
     """
     if mode not in MODES:
         raise ValueError(f"mode must be one of {MODES}")
-    orch = load_orchestrator()
-    subagents = load_subagents()
+    profile = profile_name(profile)
+    team = apply_profile({"orchestrator": load_orchestrator(), **load_subagents()}, profile)
+    orch = team.pop("orchestrator")
+    subagents = team
     budget = max_budget_usd
     if mode == "poc":
         poc = load_poc()
@@ -90,8 +135,14 @@ def run_settings(mode: str, max_turns: int | None = None, max_budget_usd: float 
         budget = budget if budget is not None else poc["max_budget_usd"]
         if max_agent_calls is None or max_agent_calls > poc["max_agent_calls"]:
             max_agent_calls = poc["max_agent_calls"]
+    for name, model in model_overrides(models).items():
+        if name == "orchestrator":
+            orch = {**orch, "model": model}
+        elif name in subagents:
+            subagents[name] = {**subagents[name], "model": model}
     return {
         "mode": mode,
+        "profile": profile,
         "orchestrator": orch,
         "subagents": subagents,
         "max_turns": max_turns if max_turns is not None else orch["max_turns"],
@@ -101,13 +152,14 @@ def run_settings(mode: str, max_turns: int | None = None, max_budget_usd: float 
 
 
 def build_options(cwd: Path = BASE, mode: str = "with-approval", max_turns: int | None = None,
-                  max_budget_usd: float | None = None, max_agent_calls: int | None = None):
+                  max_budget_usd: float | None = None, max_agent_calls: int | None = None,
+                  profile: str | None = None, models: list[str] | None = None):
     """The only place a run's SDK options are built: always the orchestrator, with its
     subagents, the protocol hooks and the optional limits."""
     from claude_agent_sdk import AgentDefinition, ClaudeAgentOptions, HookMatcher
     from bash_policy import sdk_hook
 
-    s = run_settings(mode, max_turns, max_budget_usd, max_agent_calls)
+    s = run_settings(mode, max_turns, max_budget_usd, max_agent_calls, profile, models)
     orch, subagents = s["orchestrator"], s["subagents"]
     agents = {
         name: AgentDefinition(
@@ -151,6 +203,14 @@ def apply_message(record: RunRecord, message: Any) -> None:
         # Includes messages from inside subagents (parent_tool_use_id set), so nested
         # delegation is captured too.
         record.agents_invoked.extend(agent_calls(message.content))
+        for block in message.content or []:
+            if getattr(block, "name", None) in AGENT_TOOL_NAMES and getattr(block, "id", None):
+                record.agent_call_ids[block.id] = (block.input or {}).get("subagent_type", "general-purpose")
+    elif kind == "UserMessage":
+        for block in message.content if isinstance(message.content, list) else []:
+            agent = record.agent_call_ids.pop(getattr(block, "tool_use_id", None) or "", None)
+            if agent:
+                record.reports.append(summarize_report(agent, getattr(block, "content", None)))
     elif kind == "ResultMessage":
         record.result = message.result
         record.subtype = message.subtype
@@ -167,12 +227,13 @@ def apply_message(record: RunRecord, message: Any) -> None:
 async def run_request(request: str, mode: str, cwd: Path = BASE,
                       max_turns: int | None = None, max_budget_usd: float | None = None,
                       on_message: Callable[[Any], None] | None = None,
-                      max_agent_calls: int | None = None) -> RunRecord:
+                      max_agent_calls: int | None = None, profile: str | None = None,
+                      models: list[str] | None = None) -> RunRecord:
     """Run one request through the orchestrator. `mode` is with-approval, autonomous or
     poc (see workflows/poc.md); the orchestrator receives it in the prompt."""
     from claude_agent_sdk import query
 
-    options = build_options(cwd, mode, max_turns, max_budget_usd, max_agent_calls)
+    options = build_options(cwd, mode, max_turns, max_budget_usd, max_agent_calls, profile, models)
     prompt = f"Mode: {mode}\n\nRequest:\n{request}"
     record = RunRecord()
     async for message in query(prompt=prompt, options=options):

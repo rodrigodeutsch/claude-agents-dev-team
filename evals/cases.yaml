@@ -2,6 +2,8 @@
 # Run with: python orchestration/evals.py (see README). It checks must_invoke,
 # must_not_invoke and max_calls and records tokens and cost per case. gates, notes,
 # tier and size are not checked yet. `poc: true` runs the case in POC mode.
+# Every case also runs per model profile: `--profile economy --profile balanced` prints
+# pass rate, cost and the subagents' own report results (not done, failed checks) side by side.
 
 - id: simple-bugfix
   request: "The Save button on the profile form does nothing when clicked"

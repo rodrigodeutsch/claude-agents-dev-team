@@ -1,0 +1,164 @@
+# How the agents communicate
+
+The team is hub-and-spoke. Subagents never talk to each other: the orchestrator is the only one that calls agents, and every handoff goes through two channels.
+
+- **Down (orchestrator to subagent):** a JSON delegation brief (`shared/delegation-brief.md`, schema `shared/schemas/brief.schema.json`) that points at artifact paths instead of pasting content.
+- **Up (subagent to orchestrator):** a JSON report (`shared/output-formats.md`, schema `shared/schemas/report.schema.json`) with `task`, `status`, `artifacts`, `checks`, `findings`, `open_questions` and `next`. Hooks validate both messages at runtime (see `docs/protocol.md`).
+
+Everything else lives in files. Specs, contracts, designs and ADRs carry the work between agents, and `docs/runs/<slug>/status.md` carries the run state, so the orchestrator can resume without relying on its own context.
+
+## 1. Topology
+
+```mermaid
+flowchart TB
+    H(["Human"])
+    O["orchestrator (opus)<br/>triage, delegation, gates"]
+    S[("docs/runs/#lt;slug#gt;/status.md")]
+
+    subgraph AGENTS["Subagents (isolated context, no agent-to-agent calls)"]
+        direction LR
+        PM[product-manager]
+        AR[architect]
+        UI[ui-designer]
+        DB[database-engineer]
+        FE[frontend-dev]
+        BE[backend-dev]
+        AI[ai-engineer]
+        QA[qa-tester]
+        CR[code-reviewer]
+        SR[security-reviewer]
+        DO[devops-engineer]
+        TW[tech-writer]
+    end
+
+    subgraph FILES["Shared artifacts (source of truth)"]
+        direction LR
+        SPEC["docs/specs/#lt;f#gt;.md"]
+        TASKS["docs/specs/#lt;f#gt;.tasks.md"]
+        API["docs/contracts/#lt;f#gt;.openapi.yaml"]
+        ADR["docs/adr/"]
+        DES["docs/design/#lt;f#gt;.md"]
+        CODE["apps/, db/, tests/, infra/, prompts/"]
+    end
+
+    H -- "request, G1/G2 approvals" --> O
+    O -- "final report, escalations" --> H
+    O <-- "read / write every phase" --> S
+    O -- "JSON brief (paths only)" --> AGENTS
+    AGENTS -- "JSON report" --> O
+    AGENTS -- "write in own scope" --> FILES
+    FILES -- "read via paths in brief" --> AGENTS
+```
+
+The orchestrator only writes `status.md` and the final report. Which agent may write which folder is fixed by the ownership table in the root `CLAUDE.md`. Reviewers (`code-reviewer`, `security-reviewer`) only read.
+
+## 2. One delegation round trip
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant O as orchestrator
+    participant ST as status.md
+    participant A as subagent
+    participant F as artifacts
+
+    O->>ST: record task as in progress
+    O->>A: JSON brief {v, run, task, to, goal, context, inputs, outputs, write, limits, done_when, budget}
+    A->>F: read spec, contract, design
+    A->>F: write files inside its own scope
+    A-->>O: JSON report {v, task, status, summary, artifacts, checks, findings, open_questions, next}
+    alt status = done
+        O->>ST: mark done, list artifacts
+    else status = needs_input
+        O->>O: resolve with another agent or ask the human (never guess)
+    else blocker or major findings
+        O->>A: new brief with findings copied verbatim (max 2 cycles, then human)
+    end
+```
+
+How a subagent's prompt is assembled at runtime: `orchestration/loader.py` joins the root `CLAUDE.md` with `agents/<name>/CLAUDE.md` and expands `@shared/*.md` lines. `runner.py` turns each result into an `AgentDefinition`, adds the protocol hooks, and gives the orchestrator the `Agent` tool to call them.
+
+## 3. Feature workflow
+
+The full flow from `workflows/feature.md`. Agents in the same phase run in parallel only when their write scopes are disjoint, and implementation only starts after the contract is frozen.
+
+```mermaid
+flowchart LR
+    T["Phase 0<br/>triage, create status.md"] --> P1
+    subgraph P1["Phase 1: Discovery"]
+        PM[product-manager]
+    end
+    P1 --> G1{"G1<br/>spec approved"}
+    G1 --> P2
+    subgraph P2["Phase 2: Solution (parallel)"]
+        AR[architect]
+        UI["ui-designer (if UI)"]
+        DB["database-engineer (if data)"]
+    end
+    P2 --> G2{"G2<br/>contract frozen,<br/>design approved"}
+    G2 --> P3
+    subgraph P3["Phase 3: Implementation (parallel)"]
+        BE[backend-dev]
+        FE[frontend-dev]
+        DBM[database-engineer]
+        AIE["ai-engineer (if AI)"]
+        DOI["devops-engineer (if infra)"]
+    end
+    P3 --> G3{"G3<br/>all done, local<br/>checks run"}
+    G3 --> P4
+    subgraph P4["Phase 4: Verification (parallel)"]
+        QA[qa-tester]
+        CR[code-reviewer]
+        SR[security-reviewer]
+    end
+    P4 -- "blocker/major, max 2 cycles" --> P3
+    P4 --> P5
+    subgraph P5["Phase 5: Delivery"]
+        DO[devops-engineer]
+        TW[tech-writer]
+    end
+    P5 --> G4{"G4<br/>definition of done"}
+    G4 --> C["Phase 6<br/>close status.md, final report"]
+    G2 -. "contract change after freeze" .-> P2
+```
+
+In `with-approval` mode the orchestrator stops at G1 and G2 and asks the human. In `autonomous` mode it continues.
+
+## 4. Bugfix workflow
+
+The current flow in `workflows/bugfix.md`, one agent at a time:
+
+```mermaid
+sequenceDiagram
+    participant O as orchestrator
+    participant QA as qa-tester
+    participant OW as owning agent
+    participant CR as code-reviewer
+    participant SR as security-reviewer
+    participant TW as tech-writer
+
+    O->>QA: write a failing test that reproduces the bug
+    QA-->>O: done, test fails
+    O->>OW: fix until the test passes (backend, frontend or database)
+    OW-->>O: done
+    O->>QA: run the full suite
+    QA-->>O: no regressions
+    O->>CR: review the fix
+    opt touches auth, authorization or user input
+        O->>SR: security review
+    end
+    opt bug affected users
+        O->>TW: CHANGELOG entry
+    end
+```
+
+A bug without reproduction steps stops at triage and goes to the human.
+
+> **Proposed in PR #2:** split bugs into two tiers. A **trivial** bug (one owner, one module, clear repro, no contract, data or security impact) takes 3 calls: owning agent writes the test and fixes it, `qa-tester` checks repro and regression in one call, then `code-reviewer`. Everything else is **standard** and keeps the flow above, with `security-reviewer` in parallel to `code-reviewer`. This diagram will need updating if that PR merges.
+
+## 5. Hotfix and refactor
+
+| Workflow | Sequence | Notes |
+|---|---|---|
+| hotfix | owning agent (fix + regression test) → `code-reviewer` ∥ `security-reviewer` → `devops-engineer` (rollout and rollback plan) → `tech-writer` (incident note) | No discovery. A human applies the rollout; no agent touches production. |
+| refactor | `architect` (goal, what does not change) → `qa-tester` (characterization tests) → owning agent (small steps) → `qa-tester` ∥ `code-reviewer` → `tech-writer` (if interfaces changed) | A refactor that changes the API contract becomes a feature. |

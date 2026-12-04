@@ -19,7 +19,7 @@ Why JSON: briefs and reports are parsed by a program before a model reads them, 
 
 ## Where it is enforced
 
-- **Agent SDK** (`orchestration/main.py`): `protocol.sdk_hooks()` adds a `PreToolUse` hook on the Agent tool that denies a delegation whose prompt is not a valid brief, with the errors, so the orchestrator resends it; and a `SubagentStop` hook that sends an invalid report back to the subagent once to fix.
+- **Agent SDK** (`orchestration/runner.py`, used by `main.py` and `evals.py`): `protocol.sdk_hooks()` adds a `PreToolUse` hook on the Agent tool that denies a delegation whose prompt is not a valid brief, with the errors, so the orchestrator resends it; and a `SubagentStop` hook that sends an invalid report back to the subagent once to fix.
 - **Native Claude Code**: add the same checks as command hooks in `.claude/settings.json`:
 
   ```json

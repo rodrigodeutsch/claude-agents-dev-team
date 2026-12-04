@@ -10,7 +10,7 @@ Rules shared by all agents. Each agent also has its own `agents/<name>/CLAUDE.md
 - Test/lint tooling: <e.g. pytest, vitest, ruff, eslint>
 
 ## Conventions
-- Code, identifiers, comments, documentation, commit messages and pull request titles and descriptions in English (Conventional Commits). This holds even when the request comes in another language.
+- Everything code-related is in English, whatever language the request uses: code, identifiers, comments, documentation, commit messages (Conventional Commits), branch names, PR titles and descriptions, and review comments. Only replies to the human follow the human's language.
 - No secrets in the repository.
 - No agent edits files outside its scope (table below).
 - Report only real command results. Never say tests passed without having run them.

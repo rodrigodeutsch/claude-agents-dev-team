@@ -2,8 +2,8 @@
 
 The team is hub-and-spoke. Subagents never talk to each other: the orchestrator is the only one that calls agents, and every handoff goes through two channels.
 
-- **Down (orchestrator to subagent):** a delegation brief (`shared/delegation-brief.md`) that points at artifact paths instead of pasting content.
-- **Up (subagent to orchestrator):** a JSON report (`shared/output-formats.md`) with `status`, `artifacts`, `findings`, `open_questions` and `next`.
+- **Down (orchestrator to subagent):** a JSON delegation brief (`shared/delegation-brief.md`, schema `shared/schemas/brief.schema.json`) that points at artifact paths instead of pasting content.
+- **Up (subagent to orchestrator):** a JSON report (`shared/output-formats.md`, schema `shared/schemas/report.schema.json`) with `task`, `status`, `artifacts`, `checks`, `findings`, `open_questions` and `next`. Hooks validate both messages at runtime (see `docs/protocol.md`).
 
 Everything else lives in files. Specs, contracts, designs and ADRs carry the work between agents, and `docs/runs/<slug>/status.md` carries the run state, so the orchestrator can resume without relying on its own context.
 
@@ -44,7 +44,7 @@ flowchart TB
     H -- "request, G1/G2 approvals" --> O
     O -- "final report, escalations" --> H
     O <-- "read / write every phase" --> S
-    O -- "delegation brief (paths only)" --> AGENTS
+    O -- "JSON brief (paths only)" --> AGENTS
     AGENTS -- "JSON report" --> O
     AGENTS -- "write in own scope" --> FILES
     FILES -- "read via paths in brief" --> AGENTS
@@ -63,20 +63,20 @@ sequenceDiagram
     participant F as artifacts
 
     O->>ST: record task as in progress
-    O->>A: brief: GOAL, CONTEXT (paths), INPUTS, OUTPUTS, LIMITS, DONE WHEN, BUDGET
+    O->>A: JSON brief {v, run, task, to, goal, context, inputs, outputs, write, limits, done_when, budget}
     A->>F: read spec, contract, design
     A->>F: write files inside its own scope
-    A-->>O: JSON {status, summary, artifacts, findings, open_questions, next}
+    A-->>O: JSON report {v, task, status, summary, artifacts, checks, findings, open_questions, next}
     alt status = done
         O->>ST: mark done, list artifacts
     else status = needs_input
         O->>O: resolve with another agent or ask the human (never guess)
     else blocker or major findings
-        O->>A: send back to owning agent with file:line (max 2 cycles, then human)
+        O->>A: new brief with findings copied verbatim (max 2 cycles, then human)
     end
 ```
 
-How a subagent's prompt is assembled at runtime: `orchestration/loader.py` joins the root `CLAUDE.md` with `agents/<name>/CLAUDE.md` and expands `@shared/*.md` lines. `main.py` turns each result into an `AgentDefinition` and gives the orchestrator the `Agent` tool to call them.
+How a subagent's prompt is assembled at runtime: `orchestration/loader.py` joins the root `CLAUDE.md` with `agents/<name>/CLAUDE.md` and expands `@shared/*.md` lines. `runner.py` turns each result into an `AgentDefinition`, adds the protocol hooks, and gives the orchestrator the `Agent` tool to call them.
 
 ## 3. Feature workflow
 

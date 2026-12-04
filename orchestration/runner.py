@@ -11,6 +11,7 @@ from typing import Any, Callable
 
 from call_cap import CallCap
 from loader import BASE, load_orchestrator, load_poc, load_subagents
+from protocol import sdk_hooks
 
 # The subagent tool was called "Task" in older Claude Code versions.
 AGENT_TOOL_NAMES = {"Agent", "Task"}
@@ -88,7 +89,9 @@ def build_options(cwd: Path = BASE, max_turns: int | None = None,
     # `tools` cannot hold patterns like Bash(git diff *), so per-agent Bash
     # allow-lists are enforced by a session hook that also sees subagent calls.
     policies = {n: a["bash_allow"] for n, a in subagents.items() if a["bash_allow"]}
-    pre_tool = []
+    # JSON brief/report protocol (docs/protocol.md), then the optional limits.
+    hooks = sdk_hooks()
+    pre_tool = hooks["PreToolUse"]
     if policies:
         pre_tool.append(HookMatcher(matcher="Bash", hooks=[sdk_hook(policies)]))
     if max_agent_calls is not None:
@@ -103,8 +106,8 @@ def build_options(cwd: Path = BASE, max_turns: int | None = None,
             max_turns=max_turns if max_turns is not None else orch["max_turns"],
             max_budget_usd=max_budget_usd,
             effort=orch["effort"],
-            hooks={"PreToolUse": pre_tool} if pre_tool else None,
         ),
+        hooks=hooks,
     )
 
 

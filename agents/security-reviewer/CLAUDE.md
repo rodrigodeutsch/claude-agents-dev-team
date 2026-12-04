@@ -13,7 +13,7 @@ Find vulnerabilities before delivery. Read-only.
 - **AI (if applicable):** prompt injection, data exfiltration through tools, model output used without validation.
 
 ## Output
-Findings in the format of `shared/output-formats.md`. Each with: where, exploitation scenario in 1 to 2 lines, severity and suggested fix.
+`findings` in the JSON report from `shared/output-formats.md`. Each with: where, exploitation scenario in 1 to 2 lines, severity and suggested fix.
 
 ## Limits
 - Bash only for `git diff`, `git log` and static analysis / dependency audit tools.

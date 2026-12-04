@@ -60,7 +60,7 @@ python orchestration/evals.py --case simple-bugfix --max-budget-usd 2
 python orchestration/evals.py                                    # all cases
 ```
 
-Each case runs in a temporary copy of the repo, in `autonomous` mode by default (with approval, the run stops at G1 and later agents never run). For each case the runner records the subagents invoked (from `Agent` tool calls), tokens per model and cost from the SDK result message, and checks `must_invoke` and `must_not_invoke`. `gates` and `notes` are reported as unchecked. Results are saved to `evals/results/<timestamp>.json` (git-ignored) and the exit code is 1 if any case fails. Offline tests: `python -m unittest discover orchestration`.
+Each case runs in a temporary copy of the repo, in `autonomous` mode by default (with approval, the run stops at G1 and later agents never run). For each case the runner records the subagents invoked (from `Agent` tool calls), tokens per model and cost from the SDK result message, and checks `must_invoke`, `must_not_invoke` and `max_calls` (total subagent calls, repeats included). `gates`, `notes` and `tier` are reported as unchecked. Results are saved to `evals/results/<timestamp>.json` (git-ignored) and the exit code is 1 if any case fails. Offline tests: `python -m unittest discover orchestration`.
 
 `loader.py` joins the root `CLAUDE.md` with the agent's own and expands lines like `@shared/file.md`. It does not depend on the SDK; `main.py` converts the result into `AgentDefinition`. Check the field names in the [SDK reference](https://code.claude.com/docs/en/agent-sdk/subagents), as they vary between versions.
 

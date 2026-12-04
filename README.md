@@ -12,7 +12,7 @@ shared/                    delegation format, output format, definition of done
 workflows/                 feature, bugfix, refactor, hotfix
 docs/                      specs, contracts, design, ADRs, runs (templates included)
 evals/cases.yaml           cases to test the orchestrator's triage
-orchestration/             loader, runner (Agent SDK) and exporter for Claude Code
+orchestration/             loader, runner (Agent SDK), eval runner and exporter for Claude Code
 ```
 
 ## Agents
@@ -47,6 +47,18 @@ orchestration/             loader, runner (Agent SDK) and exporter for Claude Co
    ```
    python orchestration/main.py "Let users export their order history as CSV" --mode with-approval
    ```
+
+   Agents invoked and usage (tokens, cost, turns) are printed to stderr after the answer. Add `--usage-out run.json` to keep them, and `--max-budget-usd` or `--max-turns` to cap a run.
+
+### Evals
+
+```
+python orchestration/evals.py --dry-run                          # validate evals/cases.yaml
+python orchestration/evals.py --case simple-bugfix --max-budget-usd 2
+python orchestration/evals.py                                    # all cases
+```
+
+Each case runs in a temporary copy of the repo, in `autonomous` mode by default (with approval, the run stops at G1 and later agents never run). For each case the runner records the subagents invoked (from `Agent` tool calls), tokens per model and cost from the SDK result message, and checks `must_invoke` and `must_not_invoke`. `gates` and `notes` are reported as unchecked. Results are saved to `evals/results/<timestamp>.json` (git-ignored) and the exit code is 1 if any case fails. Offline tests: `python -m unittest discover orchestration`.
 
 `loader.py` joins the root `CLAUDE.md` with the agent's own and expands lines like `@shared/file.md`. It does not depend on the SDK; `main.py` converts the result into `AgentDefinition`. Check the field names in the [SDK reference](https://code.claude.com/docs/en/agent-sdk/subagents), as they vary between versions.
 

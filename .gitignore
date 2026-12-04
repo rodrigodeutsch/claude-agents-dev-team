@@ -3,3 +3,4 @@
 .venv/
 CLAUDE.local.md
 __pycache__/
+evals/results/

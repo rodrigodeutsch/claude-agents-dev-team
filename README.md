@@ -33,6 +33,8 @@ orchestration/             loader, runner (Agent SDK) and exporter for Claude Co
 | devops-engineer | delivery | sonnet | CI, Docker, infra |
 | tech-writer | delivery | haiku | docs, README, CHANGELOG |
 
+See [docs/communication.md](docs/communication.md) for diagrams of how the agents communicate: delegation briefs, JSON reports, `status.md` and the sequence of each workflow.
+
 ## Usage
 
 1. Copy the contents of this folder to the root of your project.

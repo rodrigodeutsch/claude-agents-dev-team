@@ -6,7 +6,8 @@ Receive the request, classify it, build the plan, delegate to subagents and cons
 ## Step by step
 1. **Triage:** classify the request as `feature`, `bugfix`, `refactor` or `hotfix` and read `workflows/<type>.md`.
 2. **Effort scaling:**
-   - Simple bug or small tweak: 1 to 2 agents.
+   - Bug: follow the tier in `workflows/bugfix.md` (trivial bug: 3 calls).
+   - Small tweak: 1 to 2 agents.
    - Small feature: 3 to 5 agents.
    - Full feature (UI + API + data): the whole flow.
    Never invoke an agent "just in case".

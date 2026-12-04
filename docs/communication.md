@@ -31,6 +31,7 @@ flowchart TB
         QA[qa-tester]
         CR[code-reviewer]
         SR[security-reviewer]
+        DG[debugger]
         DO[devops-engineer]
         TW[tech-writer]
     end
@@ -54,7 +55,7 @@ flowchart TB
     FILES -- "read via paths in brief" --> AGENTS
 ```
 
-The orchestrator only writes `status.md` and the final report. Which agent may write which folder is fixed by the ownership table in the root `CLAUDE.md`. Reviewers (`code-reviewer`, `security-reviewer`) only read.
+The orchestrator only writes `status.md` and the final report. Which agent may write which folder is fixed by the ownership table in the root `CLAUDE.md`. Reviewers (`code-reviewer`, `security-reviewer`) and the `debugger` only read.
 
 ## 2. One delegation round trip
 
@@ -137,15 +138,20 @@ The current flow in `workflows/bugfix.md`, one agent at a time:
 ```mermaid
 sequenceDiagram
     participant O as orchestrator
+    participant DG as debugger
     participant QA as qa-tester
     participant OW as owning agent
     participant CR as code-reviewer
     participant SR as security-reviewer
     participant TW as tech-writer
 
+    opt cause unknown or no reproduction
+        O->>DG: find the root cause (read-only)
+        DG-->>O: finding at file:line, owner in next
+    end
     O->>QA: write a failing test that reproduces the bug
     QA-->>O: done, test fails
-    O->>OW: fix until the test passes (backend, frontend, iOS, mobile or database)
+    O->>OW: fix until the test passes (backend, frontend, iOS, mobile or database), debugger finding in the brief
     OW-->>O: done
     O->>QA: run the full suite
     QA-->>O: no regressions
@@ -158,7 +164,7 @@ sequenceDiagram
     end
 ```
 
-A bug without reproduction steps stops at triage and goes to the human.
+A bug without reproduction steps goes to the `debugger` once; if it cannot find one, the run stops and asks the human.
 
 The diagram shows the **standard** tier. A **trivial** bug takes 3 calls (owner writes the test and the fix, `qa-tester` checks repro and regression in one call, then `code-reviewer`). `workflows/bugfix.md` is the source of truth for tiers and counts.
 
@@ -166,7 +172,7 @@ The diagram shows the **standard** tier. A **trivial** bug takes 3 calls (owner 
 
 | Workflow | Sequence | Notes |
 |---|---|---|
-| hotfix | owning agent (fix + regression test) → `code-reviewer` ∥ `security-reviewer` → `devops-engineer` (rollout and rollback plan) → `tech-writer` (incident note) | No discovery. A human applies the rollout; no agent touches production. |
+| hotfix | `debugger` (only if the cause is unclear) → owning agent (fix + regression test) → `code-reviewer` ∥ `security-reviewer` → `devops-engineer` (rollout and rollback plan) → `tech-writer` (incident note) | No discovery. A human applies the rollout; no agent touches production. |
 | refactor | `architect` (goal, what does not change) → `qa-tester` (characterization tests) → owning agent (small steps) → `qa-tester` ∥ `code-reviewer` → `tech-writer` (if interfaces changed) | A refactor that changes the API contract becomes a feature. |
 
 ## 6. POC mode

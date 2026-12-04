@@ -176,9 +176,10 @@ def build_options(cwd: Path = BASE, mode: str = "with-approval", max_turns: int 
         )
         for name, a in subagents.items()
     }
-    # `tools` cannot hold patterns like Bash(git diff *), so per-agent Bash
-    # allow-lists are enforced by a session hook that also sees subagent calls.
-    policies = {n: a["bash_allow"] for n, a in subagents.items() if a["bash_allow"]}
+    # `tools` cannot hold patterns like Bash(git diff *), so the Bash deny-list
+    # (every agent with Bash) and the per-agent allow-lists are enforced by a
+    # session hook that also sees subagent calls.
+    policies = {n: a["bash_allow"] for n, a in subagents.items() if "Bash" in a["tools"]}
     # JSON brief/report protocol (docs/protocol.md), then the optional limits.
     hooks = sdk_hooks()
     pre_tool = hooks["PreToolUse"]

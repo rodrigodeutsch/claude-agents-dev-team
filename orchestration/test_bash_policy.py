@@ -28,6 +28,32 @@ class CheckTest(unittest.TestCase):
             self.assertIsNotNone(check(cmd, ALLOW), cmd)
 
 
+class DenyListTest(unittest.TestCase):
+    DANGEROUS = [
+        "git commit --no-verify -m wip", "git commit -nm wip", "git commit -m wip -n",
+        "git push --no-verify", "git push --force", "git push -f origin main",
+        "git push --force-with-lease", "git push origin +main", "git reset --hard HEAD~1",
+        "git clean -fd", "git -c core.hooksPath=/dev/null commit -m x", "HUSKY=0 git commit -m x",
+        "npm test && git commit --no-verify -m x", "cd apps/api; git push -f",
+    ]
+    SAFE = [
+        "git commit -m 'fix login'", "git commit --amend --no-edit", "git push -u origin feat/x",
+        "git push --follow-tags", "git reset --soft HEAD~1", "git clean -n", "npm test && git status",
+        "pytest -n 4 apps/api",
+    ]
+
+    def test_refused_without_allow_list(self):
+        for cmd in self.DANGEROUS:
+            self.assertIsNotNone(check(cmd, None), cmd)
+
+    def test_refused_even_when_allow_listed(self):
+        self.assertIsNotNone(check("git push --force", ["git push *"]))
+
+    def test_safe_without_allow_list(self):
+        for cmd in self.SAFE:
+            self.assertIsNone(check(cmd, None), cmd)
+
+
 class HookTest(unittest.TestCase):
     def run_hook(self, agent, command):
         hook = sdk_hook({"code-reviewer": ALLOW})
@@ -40,6 +66,14 @@ class HookTest(unittest.TestCase):
         self.assertEqual(denied["hookSpecificOutput"]["permissionDecision"], "deny")
         self.assertEqual(self.run_hook("backend-dev", "rm -rf ."), {})  # no policy, untouched
 
+    def test_sdk_hook_deny_list_only(self):
+        hook = sdk_hook({"backend-dev": None})
+        def run(command):
+            data = {"tool_name": "Bash", "tool_input": {"command": command}, "agent_type": "backend-dev"}
+            return asyncio.run(hook(data, "id", None))
+        self.assertEqual(run("pytest apps/api && git commit -m x"), {})
+        self.assertEqual(run("git commit --no-verify -m x")["hookSpecificOutput"]["permissionDecision"], "deny")
+
     def test_command_hook(self):
         def run(agent, command):
             payload = json.dumps({"tool_name": "Bash", "tool_input": {"command": command}})
@@ -48,6 +82,8 @@ class HookTest(unittest.TestCase):
         self.assertEqual(run("code-reviewer", "git diff HEAD~1"), 0)
         self.assertEqual(run("code-reviewer", "git push"), 2)
         self.assertEqual(run("no-such-agent", "git diff"), 2)  # fails closed
+        self.assertEqual(run("backend-dev", "pytest apps/api"), 0)  # no allow-list
+        self.assertEqual(run("backend-dev", "git push --force"), 2)  # deny-list
 
 
 class ConfigTest(unittest.TestCase):
@@ -55,9 +91,15 @@ class ConfigTest(unittest.TestCase):
         for name, a in load_all(with_root=False).items():
             self.assertIsInstance(a["max_turns"], int, name)
 
+    def test_every_bash_agent_gets_the_native_hook(self):
+        from export_native import frontmatter
+        for name, a in load_all(with_root=False).items():
+            if "Bash" in a["tools"]:
+                self.assertIn("hooks", frontmatter(a), name)
+
     def test_reviewers_have_bash_allow(self):
         agents = load_all(with_root=False)
-        for name in ["code-reviewer", "security-reviewer"]:
+        for name in ["code-reviewer", "security-reviewer", "debugger"]:
             self.assertTrue(agents[name]["bash_allow"], name)
 
 

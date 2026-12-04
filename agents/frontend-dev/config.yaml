@@ -1,3 +1,5 @@
 model: sonnet
 tools: [Read, Grep, Glob, Edit, Write, Bash]
 description: "Implements the interface according to design and contract, with component tests. Use in Phase 3."
+max_turns: 40
+effort: medium

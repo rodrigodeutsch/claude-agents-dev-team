@@ -1,3 +1,5 @@
 model: sonnet
 tools: [Read, Grep, Glob, Edit, Write, Bash, WebSearch]
 description: "LLM features: prompts, RAG, tools, guardrails and evals. Use only if the spec has an AI component."
+max_turns: 40
+effort: high

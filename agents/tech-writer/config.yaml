@@ -1,3 +1,4 @@
 model: haiku
 tools: [Read, Grep, Glob, Write]
 description: "Documentation, API docs from the contract, changelog and runbooks. Use in Phase 5."
+max_turns: 15

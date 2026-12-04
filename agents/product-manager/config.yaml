@@ -1,3 +1,5 @@
 model: sonnet
 tools: [Read, Grep, Glob, Write, WebSearch]
 description: "Turns a vague request into a testable specification with acceptance criteria. Use in Phase 1 of features."
+max_turns: 20
+effort: medium

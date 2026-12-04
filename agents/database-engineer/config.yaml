@@ -1,3 +1,5 @@
 model: sonnet
 tools: [Read, Grep, Glob, Edit, Write, Bash]
 description: "Data modeling, reversible migrations, indexes and query review. Use when the spec changes data."
+max_turns: 30
+effort: medium

@@ -125,7 +125,7 @@ Each case runs in a temporary copy of the repo, in `autonomous` mode by default 
 python orchestration/export_native.py
 ```
 
-Generates `.claude/agents/<name>.md` for the 13 subagents, with `maxTurns`, `effort` and, for agents with `bash_allow`, a PreToolUse hook. The orchestrator is the main session: copy `agents/orchestrator/CLAUDE.md` into the project's `CLAUDE.md`.
+Generates `.claude/agents/<name>.md` for the 13 subagents, with `maxTurns`, `effort` and, for agents with Bash, a PreToolUse hook. The orchestrator is the main session: copy `agents/orchestrator/CLAUDE.md` into the project's `CLAUDE.md`.
 
 ### Limits per agent
 
@@ -137,7 +137,7 @@ Each `config.yaml` can set:
 | `effort` | `low` to `max`; drives how much the model thinks. Leave it out for models without effort support (haiku) | `effort` | `effort` |
 | `bash_allow` | Restricts Bash to these command patterns | PreToolUse hook on the session | PreToolUse hook in frontmatter |
 
-`tools` cannot hold patterns like `Bash(git diff *)`: listing Bash grants all of it. So `bash_allow` is enforced by `orchestration/bash_policy.py`, which also refuses chaining (`;`, `&&`, `|`), redirects, substitutions and write flags (`--output`, `--fix`). The reviewers use it to stay on `git diff`/`log`/`show` and linters; add your stack's tools to their lists. Tests: `python -m unittest discover orchestration`.
+`tools` cannot hold patterns like `Bash(git diff *)`: listing Bash grants all of it. So `bash_allow` is enforced by `orchestration/bash_policy.py`, which also refuses chaining (`;`, `&&`, `|`), redirects, substitutions and write flags (`--output`, `--fix`). The reviewers use it to stay on `git diff`/`log`/`show` and linters; add your stack's tools to their lists. Every agent with Bash, implementers included, also goes through a deny-list in the same file: git commands that skip hooks or destroy work (`--no-verify`, `commit -n`, `push --force`, `reset --hard`, `clean -f`, `core.hooksPath`, `HUSKY=0`) are refused anywhere in the command. Tests: `python -m unittest discover orchestration`.
 
 ## Design principles
 

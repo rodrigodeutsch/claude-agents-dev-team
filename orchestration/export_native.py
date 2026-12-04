@@ -6,7 +6,7 @@ you want that behavior.
 
 The root CLAUDE.md is already loaded by Claude Code, so it is not repeated here.
 
-Agents with `bash_allow` get a PreToolUse command hook that runs
+Agents with Bash get a PreToolUse command hook that runs
 orchestration/bash_policy.py, so that file and pyyaml must be present wherever
 the exported agents are used. Frontmatter hooks in a project's .claude/agents/
 run only once the folder is trusted.
@@ -34,7 +34,7 @@ def frontmatter(a: dict) -> dict:
         fm["maxTurns"] = a["max_turns"]
     if a["effort"]:
         fm["effort"] = a["effort"]
-    if a["bash_allow"]:
+    if "Bash" in a["tools"]:
         command = f'python3 "$CLAUDE_PROJECT_DIR/orchestration/bash_policy.py" {a["name"]}'
         fm["hooks"] = {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": command}]}]}
     return fm

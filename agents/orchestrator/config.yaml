@@ -1,5 +1,5 @@
 model: opus
-tools: [Agent, Read, Grep, Glob, Write]
+tools: [Agent, Read, Grep, Glob, Write, Edit]
 description: "Tech lead of the team. Triage, delegation, gates and consolidation. Never writes product code."
 max_turns: 80
 effort: high

@@ -2,11 +2,17 @@
 
 Usage:
   python orchestration/main.py "Add Google login" --mode with-approval
+  python orchestration/main.py "Add Google login" --usage-out run.json
   python orchestration/main.py --dry-run     # only validates and lists the agents
 """
 import argparse
 import asyncio
-from loader import BASE, load_orchestrator, load_subagents
+import json
+import sys
+from pathlib import Path
+
+from loader import load_orchestrator, load_subagents
+from runner import format_usage, run_request
 
 
 def describe(name: str, a: dict) -> str:
@@ -25,44 +31,15 @@ def dry_run():
         print(describe(name, a))
 
 
-def optional(**fields) -> dict:
-    """Drop unset fields so the SDK/CLI defaults apply."""
-    return {k: v for k, v in fields.items() if v is not None}
-
-
-async def run(request: str, mode: str):
-    # Imported here so --dry-run works without the SDK installed.
-    from claude_agent_sdk import query, ClaudeAgentOptions, AgentDefinition, HookMatcher
-    from bash_policy import sdk_hook
-
-    orch = load_orchestrator()
-    subagents = load_subagents()
-    agents = {
-        name: AgentDefinition(
-            description=a["description"],
-            prompt=a["prompt"],
-            tools=a["tools"],
-            model=a["model"],
-            **optional(maxTurns=a["max_turns"], effort=a["effort"]),
-        )
-        for name, a in subagents.items()
-    }
-    # `tools` cannot hold patterns like Bash(git diff *), so per-agent Bash
-    # allow-lists are enforced by a session hook that also sees subagent calls.
-    policies = {n: a["bash_allow"] for n, a in subagents.items() if a["bash_allow"]}
-    hooks = {"PreToolUse": [HookMatcher(matcher="Bash", hooks=[sdk_hook(policies)])]} if policies else None
-    options = ClaudeAgentOptions(
-        system_prompt=orch["prompt"],
-        agents=agents,
-        allowed_tools=orch["tools"],
-        model=orch["model"],
-        cwd=str(BASE),
-        **optional(max_turns=orch["max_turns"], effort=orch["effort"], hooks=hooks),
-    )
-    prompt = f"Mode: {mode}\n\nRequest:\n{request}"
-    async for message in query(prompt=prompt, options=options):
-        if hasattr(message, "result"):
-            print(message.result)
+async def run(request: str, mode: str, usage_out: Path | None,
+              max_turns: int | None, max_budget_usd: float | None):
+    record = await run_request(request, mode, max_turns=max_turns, max_budget_usd=max_budget_usd)
+    print(record.result or "")
+    # Usage goes to stderr so stdout stays just the orchestrator's answer.
+    print(f"\n[agents] {', '.join(record.agents_invoked) or 'none'}", file=sys.stderr)
+    print(f"[usage]  {format_usage(record)}", file=sys.stderr)
+    if usage_out:
+        usage_out.write_text(json.dumps(record.to_dict(), indent=2), encoding="utf-8")
 
 
 def main():
@@ -70,12 +47,16 @@ def main():
     p.add_argument("request", nargs="?", help="request in natural language")
     p.add_argument("--mode", choices=["with-approval", "autonomous"], default="with-approval")
     p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--usage-out", type=Path, help="write agents, tokens and cost as JSON")
+    p.add_argument("--max-turns", type=int, help="override the orchestrator's max_turns from config.yaml")
+    p.add_argument("--max-budget-usd", type=float)
     args = p.parse_args()
 
     if args.dry_run:
         dry_run()
     elif args.request:
-        asyncio.run(run(args.request, args.mode))
+        asyncio.run(run(args.request, args.mode, args.usage_out,
+                        args.max_turns, args.max_budget_usd))
     else:
         p.error("provide a request or use --dry-run")
 

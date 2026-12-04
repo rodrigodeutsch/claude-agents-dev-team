@@ -145,3 +145,47 @@ class ReportStatsTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class OnDemandTest(unittest.TestCase):
+    def setUp(self):
+        patcher = mock.patch.dict("os.environ", {}, clear=True)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def names(self, request=None, **kw):
+        return set(run_settings("autonomous", request=request, **kw)["subagents"])
+
+    def test_left_out_unless_needed(self):
+        core = self.names("Let users export their order history as CSV")
+        self.assertFalse({"ios-developer", "mobile-dev"} & core)
+        self.assertIn("frontend-dev", core)
+        self.assertIn("ios-developer", self.names("Build an iOS app where users log workouts"))
+        self.assertIn("mobile-dev", self.names("Build an app for iPhone and Android in React Native"))
+
+    def test_whole_words_only(self):
+        # "swiftly" must not pull in the iOS agent.
+        self.assertNotIn("ios-developer", self.names("Fix the report swiftly"))
+
+    def test_with_flag_and_env(self):
+        self.assertIn("mobile-dev", self.names("Fix the login crash", with_agents=["mobile-dev"]))
+        with mock.patch.dict("os.environ", {"TEAM_WITH": "ios-developer"}):
+            self.assertIn("ios-developer", self.names("Fix the login crash"))
+        with self.assertRaises(ValueError):
+            self.names("x", with_agents=["nobody"])
+
+    def test_spec_named_in_request_counts(self):
+        from loader import active_agents
+        with tempfile.TemporaryDirectory() as d:
+            spec = Path(d) / "docs" / "specs" / "workouts.md"
+            spec.parent.mkdir(parents=True)
+            spec.write_text("**Scope:** [x] iOS (native)\n", encoding="utf-8")
+            agents = {"a": {}, "ios-developer": {"on_demand": ["ios"]}}
+            out = active_agents(agents, "Implement docs/specs/workouts.md", base=Path(d))
+            self.assertIn("ios-developer", out)
+            self.assertNotIn("ios-developer", active_agents(agents, "Implement it", base=Path(d)))
+
+    def test_poc_skips_absent_specialists(self):
+        s = run_settings("poc", request="QR code endpoint for any URL")
+        self.assertNotIn("mobile-dev", s["subagents"])
+        self.assertIn("backend-dev", s["subagents"])

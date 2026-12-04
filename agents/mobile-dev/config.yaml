@@ -3,3 +3,5 @@ tools: [Read, Grep, Glob, Edit, Write, Bash]
 description: "Cross-platform mobile specialist: builds the iOS + Android app in apps/mobile/ (React Native or Flutter) per design and contract, with tests. Use in Phase 3 when the spec marks Mobile. Not for native iOS-only work (ios-developer)."
 max_turns: 40
 effort: medium
+# Loaded only when the request (or a spec it names) mentions one of these words, or with --with mobile-dev.
+on_demand: [android, react native, flutter, expo, mobile, cross-platform, play store]

@@ -16,6 +16,7 @@ Define the technical solution contract-first, so front-end and back-end can work
 - Reuse existing patterns before proposing something new.
 - Every ADR lists at least 2 alternatives and why they were discarded.
 - Contract errors use a single, documented format.
+- Calls to other services state their timeout and retry policy; retried writes need an idempotency key.
 - If the spec is ambiguous, return `needs_input` instead of deciding.
 
 ## Limits

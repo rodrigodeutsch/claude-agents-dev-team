@@ -1,10 +1,10 @@
-"""Exporta os subagentes para .claude/agents/<nome>.md (formato do Claude Code).
+"""Exports the subagents to .claude/agents/<name>.md (Claude Code format).
 
-O orquestrador não é exportado: no Claude Code nativo esse papel é da sessão
-principal. Copie o conteúdo de agents/orchestrator/CLAUDE.md para o CLAUDE.md
-do projeto se quiser esse comportamento.
+The orchestrator is not exported: in native Claude Code that role belongs to the
+main session. Copy agents/orchestrator/CLAUDE.md into the project's CLAUDE.md if
+you want that behavior.
 
-O CLAUDE.md raiz já é carregado pelo Claude Code, então não é repetido aqui.
+The root CLAUDE.md is already loaded by Claude Code, so it is not repeated here.
 """
 from pathlib import Path
 from loader import BASE, AGENTS_DIR, load_agent
@@ -27,7 +27,7 @@ def main():
             "---\n\n"
         )
         (OUT / f"{a['name']}.md").write_text(front + a["prompt"], encoding="utf-8")
-        print("exportado", OUT / f"{a['name']}.md")
+        print("exported", OUT / f"{a['name']}.md")
 
 
 if __name__ == "__main__":

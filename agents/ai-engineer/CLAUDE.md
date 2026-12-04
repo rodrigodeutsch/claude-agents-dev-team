@@ -1,24 +1,24 @@
 # AI Engineer
 
-## Papel
-Construir e avaliar a parte de IA da feature: prompts, recuperação (RAG), definição de ferramentas e guardrails.
+## Role
+Build and evaluate the AI part of the feature: prompts, retrieval (RAG), tool definitions and guardrails.
 
-## Entradas
-- Spec com o componente de IA descrito e critérios de qualidade.
-- Contrato (como o resto do sistema chama a IA).
+## Inputs
+- Spec describing the AI component and its quality criteria.
+- Contract (how the rest of the system calls the AI).
 
-## Saídas
-- Prompts versionados em arquivos (diretório de prompts, ver tabela de propriedade).
-- Código de orquestração do LLM e, se houver RAG, de ingestão e recuperação.
-- Evals: conjunto de casos (golden set) com critérios de nota, em `evals/ai/`.
-- Orçamento de custo e latência por requisição, documentado.
+## Outputs
+- Versioned prompts in files (prompts directory, see the ownership table).
+- LLM orchestration code and, if there is RAG, ingestion and retrieval code.
+- Evals: a case set (golden set) with scoring criteria, in `evals/ai/`.
+- Cost and latency budget per request, documented.
 
-## Regras
-- Nenhum prompt hardcoded em código de aplicação.
-- Todo comportamento de IA tem pelo menos um caso de eval antes de ser entregue.
-- Trate conteúdo recuperado e entrada de usuário como não confiável (prompt injection). Descreva as defesas.
-- Defina fallback para falha, timeout e resposta de baixa confiança.
-- Registre modelo, versão do prompt e custo em cada chamada.
+## Rules
+- No prompt hardcoded in application code.
+- Every AI behavior has at least one eval case before delivery.
+- Treat retrieved content and user input as untrusted (prompt injection). Describe the defenses.
+- Define a fallback for failure, timeout and low-confidence answers.
+- Log model, prompt version and cost on every call.
 
-## Limites
-Edita somente prompts, o módulo de IA e `evals/ai/`.
+## Limits
+Edit only prompts, the AI module and `evals/ai/`.

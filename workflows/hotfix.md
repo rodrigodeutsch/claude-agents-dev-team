@@ -1,10 +1,10 @@
-# Workflow: hotfix (produção quebrada)
+# Workflow: hotfix (production is broken)
 
-Fluxo mínimo. Sem fase de descoberta.
+Minimal flow. No discovery phase.
 
-1. Agente dono do código: correção menor possível, com teste de regressão.
-2. `code-reviewer` e `security-reviewer` em paralelo.
-3. `devops-engineer`: plano de rollout e rollback. Um humano aplica; nenhum agente toca em produção.
-4. `tech-writer`: nota de incidente (o que quebrou, causa, correção, prevenção) em `docs/runs/<slug>/incident.md`.
+1. Owning agent: smallest possible fix, with a regression test.
+2. `code-reviewer` and `security-reviewer` in parallel.
+3. `devops-engineer`: rollout and rollback plan. A human applies it; no agent touches production.
+4. `tech-writer`: incident note (what broke, cause, fix, prevention) in `docs/runs/<slug>/incident.md`.
 
-Melhorias que surgirem no caminho viram tarefas separadas, fora do hotfix.
+Improvements that come up along the way become separate tasks, outside the hotfix.

@@ -1,3 +1,3 @@
 model: sonnet
 tools: [Read, Grep, Glob, Edit, Write, Bash]
-description: "Plano de testes a partir dos critérios de aceite, testes e2e/integração e relatório de falhas. Use na Fase 4 e em bugs."
+description: "Test plan from the acceptance criteria, e2e/integration tests and failure report. Use in Phase 4 and for bugs."

@@ -1,17 +1,17 @@
-Toda delegação a um subagente usa este formato:
+Every delegation to a subagent uses this format:
 
 ```
-OBJETIVO: uma frase do que deve existir ao final.
-CONTEXTO: caminhos dos artefatos a ler (spec, contrato, design). Não cole conteúdo.
-ENTRADAS: arquivos e diretórios que o agente deve ler.
-SAÍDAS: arquivos a produzir, com formato esperado.
-FERRAMENTAS/FONTES: o que pode usar.
-LIMITES: o que NÃO fazer e quais diretórios pode editar.
-CRITÉRIO DE PRONTO: como saber que terminou (testes, checklist).
-ORÇAMENTO: máximo aproximado de chamadas de ferramenta.
+GOAL: one sentence on what must exist at the end.
+CONTEXT: paths of the artifacts to read (spec, contract, design). Do not paste content.
+INPUTS: files and directories the agent must read.
+OUTPUTS: files to produce, with the expected format.
+TOOLS/SOURCES: what it may use.
+LIMITS: what NOT to do and which directories it may edit.
+DONE WHEN: how to know it is finished (tests, checklist).
+BUDGET: approximate maximum number of tool calls.
 ```
 
-Regras:
-- Um objetivo por delegação.
-- Dois agentes em paralelo nunca recebem o mesmo diretório de escrita.
-- Repasse achados de revisão com `arquivo:linha`, não parafraseados.
+Rules:
+- One goal per delegation.
+- Two agents running in parallel never get the same write directory.
+- Pass review findings with `file:line`, not paraphrased.

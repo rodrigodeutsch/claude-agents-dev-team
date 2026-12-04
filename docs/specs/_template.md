@@ -1,17 +1,17 @@
 # <Feature>
 
-**Escopo:** [ ] UI  [ ] API  [ ] Dados  [ ] IA
+**Scope:** [ ] UI  [ ] API  [ ] Data  [ ] AI
 
-## Problema e usuários
+## Problem and users
 
 ## User stories
-- Como <usuário>, quero <ação>, para <benefício>.
+- As a <user>, I want <action>, so that <benefit>.
 
-## Critérios de aceite
-- **CA1:** Dado <contexto>, quando <ação>, então <resultado verificável>.
+## Acceptance criteria
+- **AC1:** Given <context>, when <action>, then <verifiable result>.
 
-## Fora de escopo
+## Out of scope
 
-## Métricas de sucesso
+## Success metrics
 
-## Perguntas em aberto
+## Open questions

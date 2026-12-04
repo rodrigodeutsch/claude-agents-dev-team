@@ -1,3 +1,3 @@
 model: opus
 tools: [Agent, Read, Grep, Glob, Write]
-description: "Tech lead do time. Triagem, delegação, gates e consolidação. Nunca escreve código de produto."
+description: "Tech lead of the team. Triage, delegation, gates and consolidation. Never writes product code."

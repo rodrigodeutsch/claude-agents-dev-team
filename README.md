@@ -1,78 +1,78 @@
-# Time de desenvolvimento multi-agente (Claude)
+# Multi-agent development team (Claude)
 
-Um orquestrador e 12 subagentes cobrindo produto, design, front-end, back-end, dados, IA, qualidade, segurança, DevOps e documentação. Cada agente tem uma pasta com seu `CLAUDE.md` (o prompt dele) e um `config.yaml` (modelo, ferramentas e descrição).
+One orchestrator and 12 subagents covering product, design, front-end, back-end, data, AI, quality, security, DevOps and documentation. Each agent has a folder with its `CLAUDE.md` (its prompt) and a `config.yaml` (model, tools and description).
 
-## Estrutura
+## Structure
 
 ```
-CLAUDE.md                  regras comuns (stack, convenções, propriedade de arquivos)
-agents/<nome>/CLAUDE.md    prompt do agente
-agents/<nome>/config.yaml  model, tools, description
-shared/                    formato de delegação, formato de saída, definition of done
+CLAUDE.md                  shared rules (stack, conventions, file ownership)
+agents/<name>/CLAUDE.md    agent prompt
+agents/<name>/config.yaml  model, tools, description
+shared/                    delegation format, output format, definition of done
 workflows/                 feature, bugfix, refactor, hotfix
-docs/                      specs, contratos, design, ADRs, execuções (templates incluídos)
-evals/cases.yaml           casos para testar a triagem do orquestrador
-orchestration/             loader, runner (Agent SDK) e exportador para o Claude Code
+docs/                      specs, contracts, design, ADRs, runs (templates included)
+evals/cases.yaml           cases to test the orchestrator's triage
+orchestration/             loader, runner (Agent SDK) and exporter for Claude Code
 ```
 
-## Agentes
+## Agents
 
-| Agente | Fase | Modelo | Escreve em |
+| Agent | Phase | Model | Writes to |
 |---|---|---|---|
-| orchestrator | todas | opus | `docs/runs/` |
-| product-manager | descoberta | sonnet | `docs/specs/` |
-| architect | solução | opus | `docs/` (contrato, ADR, tasks) |
-| ui-designer | solução | sonnet | `docs/design/` |
-| database-engineer | solução/implementação | sonnet | `db/` |
-| frontend-dev | implementação | sonnet | `apps/web/` |
-| backend-dev | implementação | sonnet | `apps/api/` |
-| ai-engineer | implementação (se IA) | sonnet | `prompts/`, `evals/ai/` |
-| qa-tester | verificação | sonnet | `tests/e2e/`, `tests/integration/` |
-| code-reviewer | verificação | sonnet | somente leitura |
-| security-reviewer | verificação | sonnet | somente leitura |
-| devops-engineer | entrega | sonnet | CI, Docker, infra |
-| tech-writer | entrega | haiku | docs, README, CHANGELOG |
+| orchestrator | all | opus | `docs/runs/` |
+| product-manager | discovery | sonnet | `docs/specs/` |
+| architect | solution | opus | `docs/` (contract, ADRs, tasks) |
+| ui-designer | solution | sonnet | `docs/design/` |
+| database-engineer | solution/implementation | sonnet | `db/` |
+| frontend-dev | implementation | sonnet | `apps/web/` |
+| backend-dev | implementation | sonnet | `apps/api/` |
+| ai-engineer | implementation (if AI) | sonnet | `prompts/`, `evals/ai/` |
+| qa-tester | verification | sonnet | `tests/e2e/`, `tests/integration/` |
+| code-reviewer | verification | sonnet | read-only |
+| security-reviewer | verification | sonnet | read-only |
+| devops-engineer | delivery | sonnet | CI, Docker, infra |
+| tech-writer | delivery | haiku | docs, README, CHANGELOG |
 
-## Como usar
+## Usage
 
-1. Copie o conteúdo desta pasta para a raiz do seu projeto.
-2. Preencha a seção "Contexto do projeto" e a tabela de propriedade de arquivos no `CLAUDE.md` raiz.
-3. Preencha `docs/design/system.md` com seus tokens e componentes.
-4. Instale e valide:
+1. Copy the contents of this folder to the root of your project.
+2. Fill in the "Project context" section and the file ownership table in the root `CLAUDE.md`.
+3. Fill in `docs/design/system.md` with your tokens and components.
+4. Install and validate:
    ```
    pip install -r orchestration/requirements.txt
    python orchestration/main.py --dry-run
    ```
-5. Execute um pedido:
+5. Run a request:
    ```
-   python orchestration/main.py "Permitir exportar histórico de pedidos em CSV" --mode com-aprovacao
+   python orchestration/main.py "Let users export their order history as CSV" --mode with-approval
    ```
 
-O `loader.py` junta o `CLAUDE.md` raiz com o do agente e expande linhas `@shared/arquivo.md`. Ele não depende do SDK; o `main.py` converte o resultado em `AgentDefinition`. Confira os campos na [referência do SDK](https://code.claude.com/docs/en/agent-sdk/subagents), pois eles variam entre versões.
+`loader.py` joins the root `CLAUDE.md` with the agent's own and expands lines like `@shared/file.md`. It does not depend on the SDK; `main.py` converts the result into `AgentDefinition`. Check the field names in the [SDK reference](https://code.claude.com/docs/en/agent-sdk/subagents), as they vary between versions.
 
-### No Claude Code nativo
+### In native Claude Code
 
 ```
 python orchestration/export_native.py
 ```
 
-Gera `.claude/agents/<nome>.md` para os 12 subagentes. O orquestrador é a sessão principal: copie `agents/orchestrator/CLAUDE.md` para o `CLAUDE.md` do projeto.
+Generates `.claude/agents/<name>.md` for the 12 subagents. The orchestrator is the main session: copy `agents/orchestrator/CLAUDE.md` into the project's `CLAUDE.md`.
 
-## Princípios de desenho
+## Design principles
 
-- **Contract-first:** o contrato de API congelado permite front e back em paralelo sem compartilhar contexto.
-- **Comunicação por arquivos:** specs, contratos e `status.md` são a memória do time, não o contexto do orquestrador.
-- **Escala de esforço:** bug simples usa 1 a 2 agentes; só feature completa usa o fluxo inteiro.
-- **Gates humanos** em G1 (spec) e G2 (contrato e design) no modo `com-aprovacao`.
-- **Revisão independente:** reviewers são somente leitura e não implementam correções.
-- **Segurança operacional:** nenhum agente executa comandos contra produção.
+- **Contract-first:** a frozen API contract lets front-end and back-end work in parallel without sharing context.
+- **Communication through files:** specs, contracts and `status.md` are the team's memory, not the orchestrator's context.
+- **Effort scaling:** a simple bug uses 1 to 2 agents; only a full feature uses the whole flow.
+- **Human gates** at G1 (spec) and G2 (contract and design) in `with-approval` mode.
+- **Independent review:** reviewers are read-only and do not implement fixes.
+- **Operational safety:** no agent runs commands against production.
 
-## Custo e quando NÃO usar
+## Cost and when NOT to use it
 
-Sistemas multi-agente gastam muito mais tokens que um agente único (a Anthropic relata cerca de 15x mais que um chat). Para tarefas pequenas ou fortemente acopladas, um agente único com bom prompt costuma bastar. Use `evals/cases.yaml` para medir se o orquestrador está acionando só o necessário.
+Multi-agent systems spend far more tokens than a single agent (Anthropic reports roughly 15x more than a chat). For small or tightly coupled tasks, a single agent with a good prompt is usually enough. Use `evals/cases.yaml` to measure whether the orchestrator invokes only what is necessary.
 
-## Manutenção
+## Maintenance
 
-- Adicione uma regra ao `CLAUDE.md` do agente quando ele errar pela segunda vez, em vez de inflar o arquivo de antemão.
-- Mantenha cada `CLAUDE.md` abaixo de 200 linhas e as instruções verificáveis.
-- Adicione agentes criando `agents/<nome>/` com os dois arquivos; o loader os encontra sozinho.
+- Add a rule to the agent's `CLAUDE.md` when it makes the same mistake a second time, instead of bloating it upfront.
+- Keep each `CLAUDE.md` under 200 lines and its instructions verifiable.
+- Add agents by creating `agents/<name>/` with both files; the loader finds them automatically.

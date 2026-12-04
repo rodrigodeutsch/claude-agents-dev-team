@@ -1,18 +1,18 @@
-Todo subagente termina com um relatório neste formato (JSON, sem texto fora dele):
+Every subagent ends with a report in this format (JSON, no text outside it):
 
 ```json
 {
   "status": "done | blocked | needs_input",
-  "summary": "até 5 linhas, em português",
-  "artifacts": ["caminhos dos arquivos criados ou alterados"],
+  "summary": "up to 5 lines, in English",
+  "artifacts": ["paths of created or changed files"],
   "findings": [
-    {"severity": "blocker | major | minor | info", "where": "arquivo:linha", "note": "o que e por que", "suggestion": "correção proposta"}
+    {"severity": "blocker | major | minor | info", "where": "file:line", "note": "what and why", "suggestion": "proposed fix"}
   ],
-  "open_questions": ["perguntas que bloqueiam ou afetam o resultado"],
-  "next": "sugestão de próximo passo para o orquestrador"
+  "open_questions": ["questions that block or affect the result"],
+  "next": "suggested next step for the orchestrator"
 }
 ```
 
-- Agentes que implementam preenchem `artifacts`; revisores preenchem `findings`.
-- `needs_input`: use quando faltar informação. Não preencha lacunas com suposições.
-- Resumos curtos: o orquestrador lê os artefatos, não o seu raciocínio.
+- Agents that implement fill `artifacts`; reviewers fill `findings`.
+- `needs_input`: use it when information is missing. Do not fill gaps with assumptions.
+- Keep summaries short: the orchestrator reads the artifacts, not your reasoning.

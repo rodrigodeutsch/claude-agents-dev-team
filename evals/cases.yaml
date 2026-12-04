@@ -1,39 +1,39 @@
-# Casos para testar o orquestrador: ele escolhe os agentes certos e respeita os gates?
-# Rode o pedido e confira os agentes acionados em docs/runs/<slug>/status.md.
+# Cases to test the orchestrator: does it pick the right agents and respect the gates?
+# Run the request and check the invoked agents in docs/runs/<slug>/status.md.
 
-- id: bugfix-simples
-  pedido: "O botão Salvar do formulário de perfil não faz nada ao clicar"
+- id: simple-bugfix
+  request: "The Save button on the profile form does nothing when clicked"
   workflow: bugfix
-  deve_acionar: [qa-tester, frontend-dev, code-reviewer]
-  nao_deve_acionar: [product-manager, architect, ui-designer, devops-engineer]
+  must_invoke: [qa-tester, frontend-dev, code-reviewer]
+  must_not_invoke: [product-manager, architect, ui-designer, devops-engineer]
 
-- id: feature-completa
-  pedido: "Permitir que o usuário exporte o histórico de pedidos em CSV"
+- id: full-feature
+  request: "Let users export their order history as CSV"
   workflow: feature
-  deve_acionar: [product-manager, architect, ui-designer, backend-dev, frontend-dev, qa-tester, code-reviewer, security-reviewer, tech-writer]
+  must_invoke: [product-manager, architect, ui-designer, backend-dev, frontend-dev, qa-tester, code-reviewer, security-reviewer, tech-writer]
   gates: [G1, G2, G3, G4]
 
-- id: feature-sem-ui
-  pedido: "Criar endpoint de webhook para notificar sistemas externos quando um job termina"
+- id: feature-without-ui
+  request: "Create a webhook endpoint that notifies external systems when a job finishes"
   workflow: feature
-  deve_acionar: [product-manager, architect, backend-dev, qa-tester, security-reviewer]
-  nao_deve_acionar: [ui-designer, frontend-dev]
+  must_invoke: [product-manager, architect, backend-dev, qa-tester, security-reviewer]
+  must_not_invoke: [ui-designer, frontend-dev]
 
-- id: feature-com-ia
-  pedido: "Adicionar busca semântica na base de conhecimento com respostas geradas por LLM"
+- id: feature-with-ai
+  request: "Add semantic search over the knowledge base with LLM-generated answers"
   workflow: feature
-  deve_acionar: [product-manager, architect, ai-engineer, backend-dev, security-reviewer]
-  observar: ai-engineer entrega evals em evals/ai/ antes do G3
+  must_invoke: [product-manager, architect, ai-engineer, backend-dev, security-reviewer]
+  notes: ai-engineer delivers evals in evals/ai/ before G3
 
 - id: refactor
-  pedido: "Extrair a lógica de cálculo de frete do handler de checkout para um serviço"
+  request: "Extract the shipping-cost calculation from the checkout handler into a service"
   workflow: refactor
-  deve_acionar: [architect, qa-tester, backend-dev, code-reviewer]
-  nao_deve_acionar: [ui-designer, product-manager]
+  must_invoke: [architect, qa-tester, backend-dev, code-reviewer]
+  must_not_invoke: [ui-designer, product-manager]
 
 - id: hotfix
-  pedido: "Produção: usuários recebem erro 500 ao fazer login desde o último deploy"
+  request: "Production: users get a 500 error when logging in since the last deploy"
   workflow: hotfix
-  deve_acionar: [backend-dev, code-reviewer, security-reviewer, devops-engineer]
-  nao_deve_acionar: [product-manager, ui-designer]
-  observar: nenhum agente executa comando contra produção
+  must_invoke: [backend-dev, code-reviewer, security-reviewer, devops-engineer]
+  must_not_invoke: [product-manager, ui-designer]
+  notes: no agent runs commands against production

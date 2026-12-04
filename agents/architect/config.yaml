@@ -1,3 +1,3 @@
 model: opus
 tools: [Read, Grep, Glob, Write, WebSearch]
-description: "Define a solução técnica contract-first: contrato de API, divisão de tarefas e ADRs. Use na Fase 2."
+description: "Defines the technical solution contract-first: API contract, task breakdown and ADRs. Use in Phase 2."

@@ -1,20 +1,20 @@
-# Execução: <slug>
+# Run: <slug>
 
-**Tipo:** feature | bugfix | refactor | hotfix
-**Modo:** com-aprovacao | autonomo
-**Fase atual:**
+**Type:** feature | bugfix | refactor | hotfix
+**Mode:** with-approval | autonomous
+**Current phase:**
 
-## Agentes acionados
-| Agente | Tarefa | Status | Artefatos |
+## Agents invoked
+| Agent | Task | Status | Artifacts |
 |---|---|---|---|
 
 ## Gates
-- [ ] G1 spec aprovada
-- [ ] G2 contrato congelado
-- [ ] G3 implementação concluída
+- [ ] G1 spec approved
+- [ ] G2 contract frozen
+- [ ] G3 implementation complete
 - [ ] G4 definition of done
 
-## Ciclos de correção
-(registre cada volta de verificação)
+## Fix cycles
+(record each loop back from verification)
 
-## Riscos e pendências
+## Risks and open items

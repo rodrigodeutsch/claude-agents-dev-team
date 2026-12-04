@@ -1,13 +1,13 @@
-# NNNN - <Título da decisão>
+# NNNN - <Decision title>
 
-**Status:** proposta | aceita | substituída
+**Status:** proposed | accepted | superseded
 
-## Contexto
+## Context
 
-## Decisão
+## Decision
 
-## Alternativas consideradas
-1. <alternativa> - descartada porque ...
-2. <alternativa> - descartada porque ...
+## Alternatives considered
+1. <alternative> - discarded because ...
+2. <alternative> - discarded because ...
 
-## Consequências
+## Consequences

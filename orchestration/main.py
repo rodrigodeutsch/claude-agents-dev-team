@@ -1,8 +1,8 @@
-"""Executa o orquestrador com os subagentes definidos em agents/.
+"""Runs the orchestrator with the subagents defined in agents/.
 
-Uso:
-  python orchestration/main.py "Adicionar login com Google" --mode com-aprovacao
-  python orchestration/main.py --dry-run     # só valida e lista os agentes
+Usage:
+  python orchestration/main.py "Add Google login" --mode with-approval
+  python orchestration/main.py --dry-run     # only validates and lists the agents
 """
 import argparse
 import asyncio
@@ -17,7 +17,7 @@ def dry_run():
 
 
 async def run(request: str, mode: str):
-    # Importado aqui para o --dry-run funcionar sem o SDK instalado.
+    # Imported here so --dry-run works without the SDK installed.
     from claude_agent_sdk import query, ClaudeAgentOptions, AgentDefinition
 
     orch = load_orchestrator()
@@ -37,7 +37,7 @@ async def run(request: str, mode: str):
         model=orch["model"],
         cwd=str(BASE),
     )
-    prompt = f"Modo: {mode}\n\nPedido:\n{request}"
+    prompt = f"Mode: {mode}\n\nRequest:\n{request}"
     async for message in query(prompt=prompt, options=options):
         if hasattr(message, "result"):
             print(message.result)
@@ -45,8 +45,8 @@ async def run(request: str, mode: str):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("request", nargs="?", help="pedido em linguagem natural")
-    p.add_argument("--mode", choices=["com-aprovacao", "autonomo"], default="com-aprovacao")
+    p.add_argument("request", nargs="?", help="request in natural language")
+    p.add_argument("--mode", choices=["with-approval", "autonomous"], default="with-approval")
     p.add_argument("--dry-run", action="store_true")
     args = p.parse_args()
 
@@ -55,7 +55,7 @@ def main():
     elif args.request:
         asyncio.run(run(args.request, args.mode))
     else:
-        p.error("informe o pedido ou use --dry-run")
+        p.error("provide a request or use --dry-run")
 
 
 if __name__ == "__main__":

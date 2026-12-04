@@ -1,44 +1,44 @@
-# Time de desenvolvimento multi-agente
+# Multi-agent development team
 
-Regras comuns a todos os agentes. Cada agente tem ainda o próprio `agents/<nome>/CLAUDE.md`.
+Rules shared by all agents. Each agent also has its own `agents/<name>/CLAUDE.md`.
 
-## Contexto do projeto (preencha)
-- Stack back-end: <ex.: Python/Django, Node/NestJS>
-- Stack front-end: <ex.: React + TypeScript>
-- Banco de dados: <ex.: PostgreSQL>
-- Cloud/infra: <ex.: GCP, Kubernetes>
-- Gerenciador de testes/lint: <ex.: pytest, vitest, ruff, eslint>
+## Project context (fill in)
+- Back-end stack: <e.g. Python/Django, Node/NestJS>
+- Front-end stack: <e.g. React + TypeScript>
+- Database: <e.g. PostgreSQL>
+- Cloud/infra: <e.g. GCP, Kubernetes>
+- Test/lint tooling: <e.g. pytest, vitest, ruff, eslint>
 
-## Convenções
-- Código, nomes e mensagens de commit em inglês (Conventional Commits). Documentação em português.
-- Nenhum segredo no repositório.
-- Nenhum agente edita arquivos fora do seu escopo (tabela abaixo).
-- Reporte somente resultados reais de comandos. Nunca diga que testes passaram sem tê-los rodado.
+## Conventions
+- Code, identifiers, comments, documentation and commit messages in English (Conventional Commits).
+- No secrets in the repository.
+- No agent edits files outside its scope (table below).
+- Report only real command results. Never say tests passed without having run them.
 
-## Comunicação por artefatos
-Agentes não compartilham contexto. A fonte da verdade são os arquivos:
+## Communication through artifacts
+Agents do not share context. The source of truth is the files:
 
-| Artefato | Dono | Caminho |
+| Artifact | Owner | Path |
 |---|---|---|
-| Especificação | product-manager | `docs/specs/<feature>.md` |
-| Tarefas por agente | architect | `docs/specs/<feature>.tasks.md` |
-| Contrato de API | architect | `docs/contracts/<feature>.openapi.yaml` |
-| Decisões | architect | `docs/adr/` |
+| Specification | product-manager | `docs/specs/<feature>.md` |
+| Tasks per agent | architect | `docs/specs/<feature>.tasks.md` |
+| API contract | architect | `docs/contracts/<feature>.openapi.yaml` |
+| Decisions | architect | `docs/adr/` |
 | Design | ui-designer | `docs/design/<feature>.md` |
-| Estado da execução | orchestrator | `docs/runs/<slug>/` |
+| Run state | orchestrator | `docs/runs/<slug>/` |
 
-## Propriedade de arquivos (ajuste aos seus caminhos)
+## File ownership (adjust to your paths)
 
-| Agente | Pode editar |
+| Agent | May edit |
 |---|---|
-| frontend-dev | `apps/web/`, testes unitários do front |
-| backend-dev | `apps/api/`, testes unitários e de integração do back |
+| frontend-dev | `apps/web/`, front-end unit tests |
+| backend-dev | `apps/api/`, back-end unit and integration tests |
 | database-engineer | `db/` (migrations, schema), `docs/design/*-data.md` |
 | ai-engineer | `prompts/`, `apps/api/ai/`, `evals/ai/` |
 | qa-tester | `tests/e2e/`, `tests/integration/` |
-| devops-engineer | `.github/`, `infra/`, `Dockerfile*`, configs de deploy |
+| devops-engineer | `.github/`, `infra/`, `Dockerfile*`, deploy configs |
 | tech-writer | `docs/`, `README.md`, `CHANGELOG.md` |
-| code-reviewer, security-reviewer | nada (somente leitura) |
+| code-reviewer, security-reviewer | nothing (read-only) |
 
-## Formato de resposta dos subagentes
+## Subagent response format
 @shared/output-formats.md

@@ -1,3 +1,3 @@
 model: sonnet
 tools: [Read, Grep, Glob, Bash]
-description: "Revisão somente leitura do diff contra spec, contrato e convenções. Use na Fase 4 e antes de qualquer entrega."
+description: "Read-only review of the diff against spec, contract and conventions. Use in Phase 4 and before any delivery."

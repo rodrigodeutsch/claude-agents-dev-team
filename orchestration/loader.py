@@ -1,7 +1,7 @@
-"""Carrega os agentes das pastas agents/<nome>/ (CLAUDE.md + config.yaml).
+"""Loads the agents from the agents/<name>/ folders (CLAUDE.md + config.yaml).
 
-Não depende do SDK: devolve dicionários simples. Quem usa decide como
-transformá-los em AgentDefinition (main.py) ou em arquivos nativos (export_native.py).
+Does not depend on the SDK: returns plain dictionaries. The caller decides how to
+turn them into an AgentDefinition (main.py) or native files (export_native.py).
 """
 from pathlib import Path
 import re
@@ -13,12 +13,12 @@ IMPORT_LINE = re.compile(r"^@(\S+\.md)\s*$")
 
 
 def expand_imports(text: str, depth: int = 0) -> str:
-    """Troca linhas contendo só `@caminho.md` pelo conteúdo do arquivo.
+    """Replace lines containing only `@path.md` with the file's content.
 
-    Imports não reduzem custo de contexto: o conteúdo é carregado junto.
+    Imports do not reduce context cost: the content is loaded along with the file.
     """
     if depth > 3:
-        raise RuntimeError("Imports aninhados demais")
+        raise RuntimeError("Imports nested too deeply")
     out = []
     for line in text.splitlines():
         m = IMPORT_LINE.match(line)

@@ -1,10 +1,10 @@
 # Design system
 
-Preencha com tokens e componentes existentes. O `ui-designer` parte daqui.
+Fill in with the existing tokens and components. The `ui-designer` starts from here.
 
 ## Tokens
-- Cores:
-- Tipografia:
-- Espaçamento:
+- Colors:
+- Typography:
+- Spacing:
 
-## Componentes existentes
+## Existing components

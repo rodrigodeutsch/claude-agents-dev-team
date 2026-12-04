@@ -1,42 +1,42 @@
-# Workflow: nova feature
+# Workflow: new feature
 
-Modo `com-aprovacao` (padrão): pare nos gates G1 e G2 e peça aprovação humana. Modo `autonomo`: siga direto.
+Mode `with-approval` (default): stop at gates G1 and G2 and ask for human approval. Mode `autonomous`: proceed straight through.
 
-## Fase 0 - Triagem (orquestrador)
-Crie `docs/runs/<slug>/status.md`. Decida quais agentes entram pelas marcas de escopo da spec (UI, API, Dados, IA).
+## Phase 0 - Triage (orchestrator)
+Create `docs/runs/<slug>/status.md`. Decide which agents take part from the spec's scope marks (UI, API, Data, AI).
 
-## Fase 1 - Descoberta
+## Phase 1 - Discovery
 - `product-manager` -> `docs/specs/<feature>.md`
 
-**G1:** critérios de aceite testáveis e nenhuma pergunta bloqueante aberta.
+**G1:** testable acceptance criteria and no blocking open question.
 
-## Fase 2 - Solução (em paralelo)
-- `architect` -> contrato, `tasks.md`, ADRs
-- `ui-designer` -> `docs/design/<feature>.md` (só se UI)
-- `database-engineer` -> `docs/design/<feature>-data.md` (só se Dados)
+## Phase 2 - Solution (in parallel)
+- `architect` -> contract, `tasks.md`, ADRs
+- `ui-designer` -> `docs/design/<feature>.md` (only if UI)
+- `database-engineer` -> `docs/design/<feature>-data.md` (only if Data)
 
-**G2:** contrato marcado `x-status: frozen`; design aprovado. Depois disso, mudança de contrato volta a esta fase.
+**G2:** contract marked `x-status: frozen`; design approved. After this, a contract change goes back to this phase.
 
-## Fase 3 - Implementação (em paralelo, escopos de arquivo disjuntos)
+## Phase 3 - Implementation (in parallel, disjoint file scopes)
 - `backend-dev`, `frontend-dev`
 - `database-engineer` (migrations)
-- `ai-engineer` (só se IA)
-- `devops-engineer` (só se a feature exige infra nova)
+- `ai-engineer` (only if AI)
+- `devops-engineer` (only if the feature needs new infra)
 
-**G3:** cada agente reporta `done` com lint, typecheck e testes locais executados.
+**G3:** each agent reports `done` with lint, typecheck and local tests executed.
 
-## Fase 4 - Verificação (em paralelo)
-- `qa-tester`: plano de testes, e2e/integração, suíte completa
+## Phase 4 - Verification (in parallel)
+- `qa-tester`: test plan, e2e/integration, full suite
 - `code-reviewer`
 - `security-reviewer`
 
-Findings `blocker` ou `major` voltam ao agente dono. Máximo de 2 ciclos; depois escale ao humano.
+`blocker` or `major` findings go back to the owning agent. At most 2 cycles; after that, escalate to the human.
 
-## Fase 5 - Entrega
-- `devops-engineer`: pipeline final e `rollout.md`
-- `tech-writer`: README, docs de API, CHANGELOG, runbook
+## Phase 5 - Delivery
+- `devops-engineer`: final pipeline and `rollout.md`
+- `tech-writer`: README, API docs, CHANGELOG, runbook
 
-**G4:** `shared/definition-of-done.md` completo.
+**G4:** `shared/definition-of-done.md` complete.
 
-## Fase 6 - Fechamento
-Feche o `status.md` e entregue o relatório final.
+## Phase 6 - Closing
+Close `status.md` and deliver the final report.

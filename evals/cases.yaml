@@ -1,5 +1,6 @@
 # Cases to test the orchestrator: does it pick the right agents and respect the gates?
-# Run the request and check the invoked agents in docs/runs/<slug>/status.md.
+# Run with: python orchestration/evals.py (see README). It checks must_invoke and
+# must_not_invoke and records tokens and cost per case. gates and notes are not checked yet.
 
 - id: simple-bugfix
   request: "The Save button on the profile form does nothing when clicked"

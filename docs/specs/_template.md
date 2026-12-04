@@ -1,6 +1,6 @@
 # <Feature>
 
-**Scope:** [ ] UI  [ ] API  [ ] Data  [ ] AI
+**Scope:** [ ] UI  [ ] iOS  [ ] API  [ ] Data  [ ] AI
 
 ## Problem and users
 

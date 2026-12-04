@@ -14,6 +14,7 @@ Pick the one specialist whose scope holds the core of the idea:
 | The idea is mainly... | Specialist |
 |---|---|
 | a page, screen, UI or website (fake data is fine) | `frontend-dev` |
+| a native iOS app or screen | `mobile-dev` |
 | an endpoint, script, CLI, integration or business rule | `backend-dev` |
 | a schema, query, migration or data model | `database-engineer` |
 | an LLM feature: prompt, RAG, tool use, classification | `ai-engineer` |

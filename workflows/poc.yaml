@@ -1,0 +1,13 @@
+# Settings for POC mode: `python orchestration/main.py --poc "..."` and eval cases with `poc: true`.
+# They apply to that run only; agents/*/config.yaml and the normal team are untouched.
+#
+# POC mode optimizes cost, not speed: one cheap agent works alone and sequentially
+# (no subagents, so no repeated context loading), with a generous turn cap and a hard
+# spend cap. If haiku stalls on your stack, try model: sonnet with effort: low.
+
+prompt: workflows/poc.md   # replaces agents/orchestrator/CLAUDE.md as the system prompt
+model: haiku               # cheapest model; leave effort out for models without effort support
+effort: null               # low to max, for models that support it
+max_turns: 80              # many small turns are cheaper than one large, high-effort turn
+max_budget_usd: 1.0        # default spend cap; --max-budget-usd overrides
+tools: [Read, Grep, Glob, Write, Edit, Bash]   # no Agent tool: no delegation at all

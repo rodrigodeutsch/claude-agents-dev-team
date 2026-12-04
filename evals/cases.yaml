@@ -1,10 +1,12 @@
 # Cases to test the orchestrator: does it pick the right agents and respect the gates?
-# Run with: python orchestration/evals.py (see README). It checks must_invoke and
-# must_not_invoke and records tokens and cost per case. gates and notes are not checked yet.
+# Run with: python orchestration/evals.py (see README). It checks must_invoke,
+# must_not_invoke and max_calls and records tokens and cost per case. gates, notes,
+# tier and size are not checked yet. `poc: true` runs the case in POC mode.
 
 - id: simple-bugfix
   request: "The Save button on the profile form does nothing when clicked"
   workflow: bugfix
+  size: small
   must_invoke: [qa-tester, frontend-dev, code-reviewer]
   must_not_invoke: [product-manager, architect, ui-designer, devops-engineer, security-reviewer]
   tier: trivial
@@ -14,30 +16,73 @@
 - id: full-feature
   request: "Let users export their order history as CSV"
   workflow: feature
+  size: large
   must_invoke: [product-manager, architect, ui-designer, backend-dev, frontend-dev, qa-tester, code-reviewer, security-reviewer, tech-writer]
   gates: [G1, G2, G3, G4]
 
 - id: feature-without-ui
   request: "Create a webhook endpoint that notifies external systems when a job finishes"
   workflow: feature
+  size: large
   must_invoke: [product-manager, architect, backend-dev, qa-tester, security-reviewer]
   must_not_invoke: [ui-designer, frontend-dev]
 
 - id: feature-with-ai
   request: "Add semantic search over the knowledge base with LLM-generated answers"
   workflow: feature
+  size: large
   must_invoke: [product-manager, architect, ai-engineer, backend-dev, security-reviewer]
   notes: ai-engineer delivers evals in evals/ai/ before G3
 
 - id: refactor
   request: "Extract the shipping-cost calculation from the checkout handler into a service"
   workflow: refactor
+  size: standard
   must_invoke: [architect, qa-tester, backend-dev, code-reviewer]
   must_not_invoke: [ui-designer, product-manager]
 
 - id: hotfix
   request: "Production: users get a 500 error when logging in since the last deploy"
   workflow: hotfix
+  size: standard
   must_invoke: [backend-dev, code-reviewer, security-reviewer, devops-engineer]
   must_not_invoke: [product-manager, ui-designer]
   notes: no agent runs commands against production
+
+# Task sizing (agents/orchestrator/CLAUDE.md): small requests must not pull in the whole team.
+# max_calls is checked; size is recorded but not checked.
+
+- id: answer-only
+  request: "Where is the profile form's Save handler, and which tests cover it? Do not change anything."
+  size: answer
+  max_calls: 0
+  notes: the orchestrator answers with Read/Grep/Glob; no agent, no status.md
+
+- id: tiny-doc-edit
+  request: "In README.md, rename the heading 'Maintenance' to 'Maintaining the team'"
+  size: tiny
+  max_calls: 0
+  notes: non-code text edit; the orchestrator makes it with Edit
+
+- id: small-change
+  request: "Raise the API's outbound HTTP client timeout constant from 5 to 10 seconds"
+  size: small
+  must_invoke: [backend-dev, code-reviewer]
+  must_not_invoke: [product-manager, architect, ui-designer, frontend-dev, database-engineer, qa-tester, security-reviewer, devops-engineer, tech-writer]
+  max_calls: 2
+  notes: owner plus code-reviewer; no spec, contract, gates or status.md
+
+# POC mode (workflows/poc.md): one cheap agent, no subagents, no gates. Compare cost with the cases above.
+
+- id: poc-api-idea
+  request: "POC: an endpoint that returns a QR code PNG for any URL passed as a query parameter"
+  poc: true
+  max_calls: 0
+  notes: code under poc/<slug>/, one smoke command run and reported; no spec, tests suite or docs
+
+- id: poc-fullstack-idea
+  request: "POC: a page where the user drops a CSV file and sees a line chart of its first numeric column"
+  poc: true
+  max_calls: 0
+  notes: front-end and back-end by the same agent, in sequence
+

@@ -9,7 +9,7 @@ CLAUDE.md                  shared rules (stack, conventions, file ownership)
 agents/<name>/CLAUDE.md    agent prompt
 agents/<name>/config.yaml  model, tools, description, limits
 shared/                    delegation format, output format, definition of done
-workflows/                 feature, bugfix, refactor, hotfix
+workflows/                 feature, bugfix, refactor, hotfix, poc
 docs/                      specs, contracts, design, ADRs, runs (templates included)
 evals/cases.yaml           cases to test the orchestrator's triage
 orchestration/             loader, runner (Agent SDK), eval runner and exporter for Claude Code
@@ -89,14 +89,43 @@ Each `config.yaml` can set:
 - **Contract-first:** a frozen API contract lets front-end and back-end work in parallel without sharing context.
 - **Communication through files:** specs, contracts and `status.md` are the team's memory, not the orchestrator's context.
 - **JSON messages:** delegation briefs and subagent reports are strict JSON with schemas in `shared/schemas/`, validated by hooks at runtime (see [docs/protocol.md](docs/protocol.md)).
-- **Effort scaling:** a trivial bug takes 3 calls (owner, QA, reviewer; see `workflows/bugfix.md`); only a full feature uses the whole flow.
+- **Effort scaling:** every request is sized first (see [Cost control](#cost-control)); only a large feature uses the whole flow.
 - **Human gates** at G1 (spec) and G2 (contract and design) in `with-approval` mode.
 - **Independent review:** reviewers are read-only and do not implement fixes.
 - **Operational safety:** no agent runs commands against production.
 
-## Cost and when NOT to use it
+## Cost control
 
-Multi-agent systems spend far more tokens than a single agent (Anthropic reports roughly 15x more than a chat). For small or tightly coupled tasks, a single agent with a good prompt is usually enough. Use `evals/cases.yaml` to measure whether the orchestrator invokes only what is necessary.
+Multi-agent runs spend far more tokens than a single agent (Anthropic reports roughly 15x more than a chat), because every subagent call starts a fresh context. The team keeps that cost in proportion to the task in three ways.
+
+**1. The orchestrator sizes every request before delegating** (`agents/orchestrator/CLAUDE.md`, "Task sizing"):
+
+| Size | Example | Agent calls |
+|---|---|---|
+| `answer` | "What does the retry policy do?" | 0: the orchestrator answers |
+| `tiny` | Fix a typo in the README | 0: the orchestrator edits it |
+| `small` | Change a constant in one module | 2: owner + `code-reviewer` (trivial bug: 3, see `workflows/bugfix.md`) |
+| `standard` | Refactor, hotfix, change across two scopes | the workflow's agents that apply (3 to 6) |
+| `large` | New feature with spec, contract and design | full `workflows/feature.md` |
+
+It takes the smaller size when unsure and sizes up only when an agent reports more scope. `answer`, `tiny` and `small` skip `status.md` and the gates.
+
+**2. A hard cap when you want one:** `--max-agent-calls N` denies Agent calls past N with a hook (`orchestration/call_cap.py`), so the cap holds even if the model wants more.
+
+```
+python orchestration/main.py "Raise the HTTP timeout to 10s" --max-agent-calls 2
+```
+
+**3. POC mode for throwaway ideas:** one cheap agent builds the core idea alone, with no subagents, spec, contract, gates, reviews, test suite or docs. It optimizes cost, not speed: one cheap agent working in many small sequential turns avoids the fresh context every subagent call reloads. Code goes under `poc/<slug>/`, and it runs one smoke check and reports the real result.
+
+```
+python orchestration/main.py "POC: QR code endpoint for any URL" --poc
+python orchestration/main.py --dry-run --poc                     # show the POC agent's settings
+```
+
+Settings live in `workflows/poc.yaml` (model `haiku`, 80 turns, `max_budget_usd: 1.0` unless you pass `--max-budget-usd`) and the agent's prompt is `workflows/poc.md`. If an idea survives, run it again through the normal flow.
+
+**Measure it:** `evals/cases.yaml` has sizing cases (`answer-only`, `tiny-doc-edit`, `small-change`) that fail when the orchestrator calls more agents than `max_calls`, and POC cases (`poc: true`) to compare their cost with the full flow.
 
 ## Maintenance
 

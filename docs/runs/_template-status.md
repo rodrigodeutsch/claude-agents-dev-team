@@ -1,6 +1,7 @@
 # Run: <slug>
 
 **Type:** feature | bugfix | refactor | hotfix
+**Size:** standard | large (and why; see `agents/orchestrator/CLAUDE.md`)
 **Mode:** with-approval | autonomous
 **Current phase:**
 

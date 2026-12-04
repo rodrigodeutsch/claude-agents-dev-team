@@ -126,3 +126,39 @@ def load_orchestrator() -> dict:
 
 def load_subagents() -> dict:
     return {n: a for n, a in load_all().items() if n != "orchestrator"}
+
+
+POC_CONFIG = BASE / "workflows" / "poc.yaml"
+
+
+def load_poc(path: Path = POC_CONFIG) -> dict:
+    """The single agent of POC mode, from workflows/poc.yaml.
+
+    Same shape as load_agent() plus `max_budget_usd`. The prompt is the filled-in
+    Project context of the root CLAUDE.md (if any) followed by the POC workflow, so
+    none of the team's rules, formats or ownership tables are loaded.
+    """
+    cfg = yaml.safe_load(path.read_text(encoding="utf-8"))
+    if "Agent" in cfg["tools"]:
+        raise ValueError("poc.yaml: POC mode runs one agent; remove Agent from tools")
+    budget = cfg.get("max_budget_usd")
+    if budget is not None and (not isinstance(budget, (int, float)) or budget <= 0):
+        raise ValueError("poc.yaml: max_budget_usd must be a positive number")
+    root = expand_imports((BASE / "CLAUDE.md").read_text(encoding="utf-8"))
+    context = []
+    for heading, lines in split_sections(root):
+        if heading.startswith(CONTEXT_HEADING):
+            lines = trim_project_context(lines)
+            if any(l.strip() for l in lines):
+                context = [heading] + lines + ["", "---", ""]
+    workflow = (BASE / cfg["prompt"]).read_text(encoding="utf-8")
+    return {
+        "name": "poc",
+        "description": "Single agent that builds a throwaway proof of concept at minimum cost.",
+        "prompt": "\n".join(context) + workflow,
+        "tools": cfg["tools"],
+        "model": cfg["model"],
+        "max_budget_usd": budget,
+        **_limits("poc.yaml", cfg),
+    }
+

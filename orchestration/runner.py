@@ -9,7 +9,8 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
-from loader import BASE, load_orchestrator, load_subagents
+from call_cap import CallCap
+from loader import BASE, load_orchestrator, load_poc, load_subagents
 from protocol import sdk_hooks
 
 # The subagent tool was called "Task" in older Claude Code versions.
@@ -67,8 +68,9 @@ def optional(**fields) -> dict:
 
 
 def build_options(cwd: Path = BASE, max_turns: int | None = None,
-                  max_budget_usd: float | None = None):
-    """SDK options from agents/*/config.yaml. `max_turns` overrides the orchestrator's config."""
+                  max_budget_usd: float | None = None, max_agent_calls: int | None = None):
+    """SDK options from agents/*/config.yaml. `max_turns` overrides the orchestrator's config;
+    `max_agent_calls` denies Agent calls past the cap (see call_cap.py)."""
     from claude_agent_sdk import AgentDefinition, ClaudeAgentOptions, HookMatcher
     from bash_policy import sdk_hook
 
@@ -87,9 +89,13 @@ def build_options(cwd: Path = BASE, max_turns: int | None = None,
     # `tools` cannot hold patterns like Bash(git diff *), so per-agent Bash
     # allow-lists are enforced by a session hook that also sees subagent calls.
     policies = {n: a["bash_allow"] for n, a in subagents.items() if a["bash_allow"]}
-    hooks = sdk_hooks()  # enforce the JSON brief/report protocol (docs/protocol.md)
+    # JSON brief/report protocol (docs/protocol.md), then the optional limits.
+    hooks = sdk_hooks()
+    pre_tool = hooks["PreToolUse"]
     if policies:
-        hooks["PreToolUse"].append(HookMatcher(matcher="Bash", hooks=[sdk_hook(policies)]))
+        pre_tool.append(HookMatcher(matcher="Bash", hooks=[sdk_hook(policies)]))
+    if max_agent_calls is not None:
+        pre_tool.append(HookMatcher(matcher="Agent|Task", hooks=[CallCap(max_agent_calls).sdk_hook()]))
     return ClaudeAgentOptions(
         system_prompt=orch["prompt"],
         agents=agents,
@@ -100,7 +106,27 @@ def build_options(cwd: Path = BASE, max_turns: int | None = None,
             max_turns=max_turns if max_turns is not None else orch["max_turns"],
             max_budget_usd=max_budget_usd,
             effort=orch["effort"],
-            hooks=hooks,
+        ),
+        hooks=hooks,
+    )
+
+
+def build_poc_options(cwd: Path = BASE, max_turns: int | None = None,
+                      max_budget_usd: float | None = None):
+    """POC mode: one cheap agent from workflows/poc.yaml, no subagents, no gates."""
+    from claude_agent_sdk import ClaudeAgentOptions
+
+    poc = load_poc()
+    return ClaudeAgentOptions(
+        system_prompt=poc["prompt"],
+        tools=poc["tools"],  # the whole toolset: no Agent tool, so no delegation
+        allowed_tools=poc["tools"],
+        model=poc["model"],
+        cwd=str(cwd),
+        **optional(
+            max_turns=max_turns if max_turns is not None else poc["max_turns"],
+            max_budget_usd=max_budget_usd if max_budget_usd is not None else poc["max_budget_usd"],
+            effort=poc["effort"],
         ),
     )
 
@@ -127,10 +153,15 @@ def apply_message(record: RunRecord, message: Any) -> None:
 
 async def run_request(request: str, mode: str, cwd: Path = BASE,
                       max_turns: int | None = None, max_budget_usd: float | None = None,
-                      on_message: Callable[[Any], None] | None = None) -> RunRecord:
+                      on_message: Callable[[Any], None] | None = None,
+                      max_agent_calls: int | None = None) -> RunRecord:
+    """Run one request. `mode` is with-approval, autonomous or poc (see workflows/poc.md)."""
     from claude_agent_sdk import query
 
-    options = build_options(cwd, max_turns, max_budget_usd)
+    if mode == "poc":
+        options = build_poc_options(cwd, max_turns, max_budget_usd)
+    else:
+        options = build_options(cwd, max_turns, max_budget_usd, max_agent_calls)
     prompt = f"Mode: {mode}\n\nRequest:\n{request}"
     record = RunRecord()
     async for message in query(prompt=prompt, options=options):

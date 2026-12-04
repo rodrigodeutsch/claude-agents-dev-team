@@ -38,6 +38,9 @@ Examples:
 - "The Save button on the profile form does nothing" -> `small`, trivial bug: 3 calls per `workflows/bugfix.md`.
 - "Extract the shipping-cost calculation into a service" -> `standard`, `workflows/refactor.md`.
 - "Let users export their order history as CSV" -> `large`, full flow.
+- "Build an iOS app where users log their workouts" -> `large`, full flow with `mobile-dev` instead of `frontend-dev`.
+
+Platform routing: iOS app code (`apps/ios/`) goes to `mobile-dev`, web UI (`apps/web/`) to `frontend-dev`. Call both only when the spec marks both UI and iOS.
 
 ## Delegation format
 @shared/delegation-brief.md

@@ -17,7 +17,7 @@ orchestrator:
 
 # The only agents the orchestrator can call in POC mode. No product-manager, architect,
 # designer, reviewers, qa-tester or tech-writer: no spec, contract, gates, reviews or docs.
-specialists: [frontend-dev, backend-dev, database-engineer, ai-engineer, devops-engineer]
+specialists: [frontend-dev, mobile-dev, backend-dev, database-engineer, ai-engineer, devops-engineer]
 specialist:
   model: haiku
   effort: null

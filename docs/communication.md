@@ -24,6 +24,7 @@ flowchart TB
         UI[ui-designer]
         DB[database-engineer]
         FE[frontend-dev]
+        MO[mobile-dev]
         BE[backend-dev]
         AI[ai-engineer]
         QA[qa-tester]
@@ -101,7 +102,8 @@ flowchart LR
     G2 --> P3
     subgraph P3["Phase 3: Implementation (parallel)"]
         BE[backend-dev]
-        FE[frontend-dev]
+        FE["frontend-dev (if web UI)"]
+        MO["mobile-dev (if iOS)"]
         DBM[database-engineer]
         AIE["ai-engineer (if AI)"]
         DOI["devops-engineer (if infra)"]
@@ -141,7 +143,7 @@ sequenceDiagram
 
     O->>QA: write a failing test that reproduces the bug
     QA-->>O: done, test fails
-    O->>OW: fix until the test passes (backend, frontend or database)
+    O->>OW: fix until the test passes (backend, frontend, mobile or database)
     OW-->>O: done
     O->>QA: run the full suite
     QA-->>O: no regressions
@@ -177,7 +179,7 @@ sequenceDiagram
     participant S2 as second specialist (only if needed)
 
     H->>O: Mode: poc + idea
-    O->>O: route: site/page -> frontend-dev, API/script -> backend-dev, data -> database-engineer, LLM -> ai-engineer, deploy -> devops-engineer
+    O->>O: route: site/page -> frontend-dev, iOS app -> mobile-dev, API/script -> backend-dev, data -> database-engineer, LLM -> ai-engineer, deploy -> devops-engineer
     O->>S1: JSON brief {write: [poc/slug/], done_when: one smoke command, budget <= 40}
     S1-->>O: JSON report {checks: real smoke result}
     opt idea cannot be proven by one specialist

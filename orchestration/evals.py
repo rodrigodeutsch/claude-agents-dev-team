@@ -2,8 +2,9 @@
 
 For each case it records which subagents the orchestrator invoked (from Agent tool
 calls), tokens and cost (from the SDK result message), and checks must_invoke,
-must_not_invoke and max_calls (total subagent calls, repeats included). Each case runs in a throwaway copy of the repo so runs do not write
-docs/runs/ into your checkout.
+must_not_invoke and max_calls (total subagent calls, repeats included). Each case runs in a
+throwaway copy of the repo so runs do not write docs/runs/ into your checkout. Cases with
+`poc: true` run in POC mode (workflows/poc.yaml) whatever --mode says.
 
 Usage:
   python orchestration/evals.py --dry-run                    # validate cases.yaml only
@@ -32,7 +33,9 @@ CASES_FILE = BASE / "evals" / "cases.yaml"
 RESULTS_DIR = BASE / "evals" / "results"
 CHECKED_KEYS = {"must_invoke", "must_not_invoke"}
 TIERS = {"trivial", "standard"}  # bug tiers, see workflows/bugfix.md
-KNOWN_KEYS = {"id", "request", "workflow", "gates", "notes", "tier", "max_calls"} | CHECKED_KEYS
+SIZES = {"answer", "tiny", "small", "standard", "large"}  # see agents/orchestrator/CLAUDE.md
+KNOWN_KEYS = {"id", "request", "workflow", "gates", "notes", "tier", "size", "max_calls",
+              "poc"} | CHECKED_KEYS
 COPY_IGNORE = shutil.ignore_patterns(".git", ".venv", "__pycache__", ".claude", "results")
 
 
@@ -60,6 +63,12 @@ def load_cases(path: Path = CASES_FILE) -> list[dict]:
             errors.append(f"{cid}: max_calls must be an integer >= the number of must_invoke agents")
         if "tier" in c and c["tier"] not in TIERS:
             errors.append(f"{cid}: tier must be one of {sorted(TIERS)}")
+        if "size" in c and c["size"] not in SIZES:
+            errors.append(f"{cid}: size must be one of {sorted(SIZES)}")
+        if "poc" in c and not isinstance(c["poc"], bool):
+            errors.append(f"{cid}: poc must be true or false")
+        if c.get("poc") and (c.get("must_invoke") or "size" in c or "tier" in c):
+            errors.append(f"{cid}: a poc case runs one agent: no must_invoke, size or tier")
         extra = set(c) - KNOWN_KEYS
         if extra:
             errors.append(f"{cid}: unknown keys {sorted(extra)}")
@@ -82,7 +91,7 @@ def score(case: dict, invoked: list[str]) -> dict:
         "calls": len(invoked),
         "max_calls": max_calls,
         # Not checked automatically yet: listed so nobody reads a pass as covering them.
-        "unchecked": sorted(k for k in ("gates", "notes", "tier") if k in case),
+        "unchecked": sorted(k for k in ("gates", "notes", "tier", "size") if k in case),
     }
 
 
@@ -90,6 +99,7 @@ async def run_case(case: dict, mode: str, max_turns: int | None,
                    max_budget_usd: float | None, keep_workdir: bool) -> dict:
     workdir = Path(tempfile.mkdtemp(prefix=f"eval-{case['id']}-"))
     shutil.copytree(BASE, workdir, ignore=COPY_IGNORE, dirs_exist_ok=True)
+    mode = "poc" if case.get("poc") else mode
     try:
         record = await run_request(case["request"], mode, cwd=workdir,
                                    max_turns=max_turns, max_budget_usd=max_budget_usd)
@@ -99,7 +109,8 @@ async def run_case(case: dict, mode: str, max_turns: int | None,
     finally:
         if not keep_workdir:
             shutil.rmtree(workdir, ignore_errors=True)
-    result = {"id": case["id"], **score(case, record.agents_invoked), "run": record.to_dict()}
+    result = {"id": case["id"], "mode": mode, **score(case, record.agents_invoked),
+              "run": record.to_dict()}
     if error:
         result.update(passed=False, error=error)
     if keep_workdir:
@@ -134,7 +145,8 @@ async def main_async(args) -> int:
         for c in cases:
             print(f"{c['id']:<20} must_invoke={len(c.get('must_invoke', []))} "
                   f"must_not_invoke={len(c.get('must_not_invoke', []))} "
-                  f"max_calls={c.get('max_calls', '-')}")
+                  f"max_calls={c.get('max_calls', '-')} "
+                  f"{'poc' if c.get('poc') else 'size=' + c.get('size', '-')}")
         print(f"{len(cases)} cases valid")
         return 0
 

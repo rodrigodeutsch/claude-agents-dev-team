@@ -3,6 +3,8 @@
 Usage:
   python orchestration/main.py "Add Google login" --mode with-approval
   python orchestration/main.py "Add Google login" --usage-out run.json
+  python orchestration/main.py "QR code endpoint for any URL" --poc   # one cheap agent
+  python orchestration/main.py "Fix the Save button" --max-agent-calls 3
   python orchestration/main.py --dry-run     # only validates and lists the agents
 """
 import argparse
@@ -11,7 +13,7 @@ import json
 import sys
 from pathlib import Path
 
-from loader import load_orchestrator, load_subagents
+from loader import load_orchestrator, load_poc, load_subagents
 from runner import format_usage, run_request
 
 
@@ -25,15 +27,21 @@ def describe(name: str, a: dict) -> str:
     return line
 
 
-def dry_run():
+def dry_run(poc: bool = False):
+    if poc:
+        a = load_poc()
+        print(describe("poc", a) + f"  max_budget_usd={a['max_budget_usd'] or '-'}")
+        return
     print(describe("orchestrator", load_orchestrator()))
     for name, a in load_subagents().items():
         print(describe(name, a))
 
 
 async def run(request: str, mode: str, usage_out: Path | None,
-              max_turns: int | None, max_budget_usd: float | None):
-    record = await run_request(request, mode, max_turns=max_turns, max_budget_usd=max_budget_usd)
+              max_turns: int | None, max_budget_usd: float | None,
+              max_agent_calls: int | None):
+    record = await run_request(request, mode, max_turns=max_turns, max_budget_usd=max_budget_usd,
+                               max_agent_calls=max_agent_calls)
     print(record.result or "")
     # Usage goes to stderr so stdout stays just the orchestrator's answer.
     print(f"\n[agents] {', '.join(record.agents_invoked) or 'none'}", file=sys.stderr)
@@ -50,13 +58,19 @@ def main():
     p.add_argument("--usage-out", type=Path, help="write agents, tokens and cost as JSON")
     p.add_argument("--max-turns", type=int, help="override the orchestrator's max_turns from config.yaml")
     p.add_argument("--max-budget-usd", type=float)
+    p.add_argument("--max-agent-calls", type=int,
+                   help="hard cap on subagent calls; further Agent calls are denied")
+    p.add_argument("--poc", action="store_true",
+                   help="minimum-token POC mode: one cheap agent, no gates (workflows/poc.yaml)")
     args = p.parse_args()
+    if args.poc and args.max_agent_calls is not None:
+        p.error("--max-agent-calls does not apply to --poc, which has no subagents")
 
     if args.dry_run:
-        dry_run()
+        dry_run(args.poc)
     elif args.request:
-        asyncio.run(run(args.request, args.mode, args.usage_out,
-                        args.max_turns, args.max_budget_usd))
+        asyncio.run(run(args.request, "poc" if args.poc else args.mode, args.usage_out,
+                        args.max_turns, args.max_budget_usd, args.max_agent_calls))
     else:
         p.error("provide a request or use --dry-run")
 

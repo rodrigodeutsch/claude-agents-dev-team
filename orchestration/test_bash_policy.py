@@ -99,7 +99,7 @@ class ConfigTest(unittest.TestCase):
 
     def test_reviewers_have_bash_allow(self):
         agents = load_all(with_root=False)
-        for name in ["code-reviewer", "security-reviewer"]:
+        for name in ["code-reviewer", "security-reviewer", "debugger"]:
             self.assertTrue(agents[name]["bash_allow"], name)
 
 

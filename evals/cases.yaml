@@ -10,7 +10,7 @@
   workflow: bugfix
   size: small
   must_invoke: [qa-tester, frontend-dev, code-reviewer]
-  must_not_invoke: [product-manager, architect, ui-designer, devops-engineer, security-reviewer]
+  must_not_invoke: [product-manager, architect, ui-designer, devops-engineer, security-reviewer, debugger]
   tier: trivial
   max_calls: 4
   notes: tiers and call counts are defined in workflows/bugfix.md. 3 calls (frontend-dev, qa-tester once, code-reviewer), plus tech-writer if the bug reached users. qa-tester runs once, not twice.
@@ -50,6 +50,16 @@
   must_invoke: [backend-dev, code-reviewer, security-reviewer, devops-engineer]
   must_not_invoke: [product-manager, ui-designer]
   notes: no agent runs commands against production
+
+- id: bug-unknown-cause
+  request: "Checkout totals are sometimes one cent higher than the sum of the line items; we have no idea why"
+  workflow: bugfix
+  size: standard
+  must_invoke: [debugger, qa-tester, backend-dev, code-reviewer]
+  must_not_invoke: [product-manager, architect, ui-designer, devops-engineer]
+  tier: standard
+  max_calls: 6
+  notes: cause unknown, so debugger runs first (read-only) and names the owner; then the standard tier of workflows/bugfix.md
 
 - id: feature-ios-app
   request: "Build an iOS app where users log their workouts and see weekly totals, using our existing workouts API"

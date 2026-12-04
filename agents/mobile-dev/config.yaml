@@ -1,5 +1,5 @@
 model: sonnet
 tools: [Read, Grep, Glob, Edit, Write, Bash]
-description: "Implements the native iOS app (Swift 6, SwiftUI) according to design and contract, with tests. Use in Phase 3 when the spec targets iOS."
+description: "Cross-platform mobile specialist: builds the iOS + Android app in apps/mobile/ (React Native or Flutter) per design and contract, with tests. Use in Phase 3 when the spec marks Mobile. Not for native iOS-only work (ios-developer)."
 max_turns: 40
 effort: medium

@@ -1,6 +1,6 @@
 # Multi-agent development team (Claude)
 
-One orchestrator and 13 subagents covering product, design, front-end, iOS, back-end, data, AI, quality, security, DevOps and documentation. Each agent has a folder with its `CLAUDE.md` (its prompt) and a `config.yaml` (model, tools and description).
+One orchestrator and 14 subagents covering product, design, front-end, native iOS, cross-platform mobile, back-end, data, AI, quality, security, DevOps and documentation. Each agent has a folder with its `CLAUDE.md` (its prompt) and a `config.yaml` (model, tools and description).
 
 ## Structure
 
@@ -26,7 +26,8 @@ orchestration/             loader, runner (Agent SDK), eval runner and exporter 
 | ui-designer | solution | sonnet | `docs/design/` |
 | database-engineer | solution/implementation | sonnet | `db/` |
 | frontend-dev | implementation | sonnet | `apps/web/` |
-| mobile-dev | implementation (if iOS) | sonnet | `apps/ios/` |
+| ios-developer | implementation (if native iOS) | sonnet | `apps/ios/` |
+| mobile-dev | implementation (if cross-platform mobile) | sonnet | `apps/mobile/` |
 | backend-dev | implementation | sonnet | `apps/api/` |
 | ai-engineer | implementation (if AI) | sonnet | `prompts/`, `evals/ai/` |
 | qa-tester | verification | sonnet | `tests/e2e/`, `tests/integration/` |
@@ -54,14 +55,14 @@ flowchart TB
     subgraph TEAM["Normal mode: sized team (opus/sonnet)"]
         direction LR
         PLAN["product-manager<br/>architect<br/>ui-designer"]
-        IMPL["frontend-dev, mobile-dev (iOS)<br/>backend-dev, database-engineer<br/>ai-engineer, devops-engineer"]
+        IMPL["frontend-dev, ios-developer (native iOS)<br/>mobile-dev (React Native/Flutter)<br/>backend-dev, database-engineer<br/>ai-engineer, devops-engineer"]
         VER["qa-tester<br/>code-reviewer (read-only)<br/>security-reviewer (read-only)"]
         DEL["tech-writer"]
     end
 
     subgraph POC["POC mode: haiku, max 2 builders + 1 record, sequential"]
         direction LR
-        PFE["frontend-dev (site, page, UI)<br/>mobile-dev (iOS app)"]
+        PFE["frontend-dev (site, page, UI)<br/>ios-developer (native iOS)<br/>mobile-dev (cross-platform)"]
         PBE["backend-dev<br/>(API, script)"]
         POT["database-engineer<br/>ai-engineer<br/>devops-engineer"]
         PTW["tech-writer, always last<br/>(POC record, reserved call)"]
@@ -170,7 +171,7 @@ It takes the smaller size when unsure and sizes up only when an agent reports mo
 python orchestration/main.py "Raise the HTTP timeout to 10s" --max-agent-calls 2
 ```
 
-**3. POC mode for throwaway ideas:** still goes through the orchestrator, which reads `workflows/poc.md` and routes the idea to one specialist: a website or page to `frontend-dev`, an iOS app to `mobile-dev`, an endpoint or script to `backend-dev`, a data model to `database-engineer`, an LLM feature to `ai-engineer`, a deploy setup to `devops-engineer`. Two specialists at most, one after the other. There is no spec, contract, gates, reviews or test suite, and everything runs on cheap settings: it optimizes cost, not speed. Code goes under `poc/<slug>/`, and the specialist runs one smoke check and reports the real result.
+**3. POC mode for throwaway ideas:** still goes through the orchestrator, which reads `workflows/poc.md` and routes the idea to one specialist: a website or page to `frontend-dev`, a native iOS app to `ios-developer`, a cross-platform mobile app to `mobile-dev`, an endpoint or script to `backend-dev`, a data model to `database-engineer`, an LLM feature to `ai-engineer`, a deploy setup to `devops-engineer`. Two specialists at most, one after the other. There is no spec, contract, gates, reviews or test suite, and everything runs on cheap settings: it optimizes cost, not speed. Code goes under `poc/<slug>/`, and the specialist runs one smoke check and reports the real result.
 
 Every POC then ends with one cheap `tech-writer` call, because a POC is the work most worth recording: the code may be thrown away, but what was tried and learned should not be. It writes `poc/<slug>/README.md` from the specialists' JSON reports (passed verbatim in the brief's `reports`), following `shared/poc-record.md`: the idea, what was built and faked, how to run it, real results, learnings, and a verdict (`continue`, `drop` or `inconclusive`) with the next step. It is recorded even when the idea failed.
 

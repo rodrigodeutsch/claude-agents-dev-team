@@ -32,7 +32,8 @@ Agents do not share context. The source of truth is the files:
 | Agent | May edit |
 |---|---|
 | frontend-dev | `apps/web/`, front-end unit tests |
-| mobile-dev | `apps/ios/` (iOS app, its unit and UI tests) |
+| ios-developer | `apps/ios/` (native iOS app, its unit and UI tests) |
+| mobile-dev | `apps/mobile/` (cross-platform iOS + Android app, its tests) |
 | backend-dev | `apps/api/`, back-end unit and integration tests |
 | database-engineer | `db/` (migrations, schema), `docs/design/*-data.md` |
 | ai-engineer | `prompts/`, `apps/api/ai/`, `evals/ai/` |

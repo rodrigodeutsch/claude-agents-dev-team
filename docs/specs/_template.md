@@ -1,6 +1,6 @@
 # <Feature>
 
-**Scope:** [ ] UI  [ ] iOS  [ ] API  [ ] Data  [ ] AI
+**Scope:** [ ] UI  [ ] iOS (native)  [ ] Mobile (cross-platform)  [ ] API  [ ] Data  [ ] AI
 
 ## Problem and users
 

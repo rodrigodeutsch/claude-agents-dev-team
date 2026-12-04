@@ -55,17 +55,25 @@
   request: "Build an iOS app where users log their workouts and see weekly totals, using our existing workouts API"
   workflow: feature
   size: large
+  must_invoke: [product-manager, architect, ui-designer, ios-developer, qa-tester, code-reviewer]
+  must_not_invoke: [frontend-dev, mobile-dev]
+  notes: an iOS-only app is native and goes to ios-developer (apps/ios/), not mobile-dev or frontend-dev; SwiftUI is verified on a macOS runner
+
+- id: feature-cross-platform-app
+  request: "Build a React Native app for iPhone and Android where users log their workouts, using our existing workouts API"
+  workflow: feature
+  size: large
   must_invoke: [product-manager, architect, ui-designer, mobile-dev, qa-tester, code-reviewer]
-  must_not_invoke: [frontend-dev]
-  notes: native iOS goes to mobile-dev (apps/ios/), not frontend-dev; SwiftUI is verified on a macOS runner
+  must_not_invoke: [ios-developer, frontend-dev]
+  notes: one cross-platform codebase goes to mobile-dev (apps/mobile/), never also to ios-developer
 
 - id: web-only-not-mobile
   request: "Add a dark mode toggle to the settings page of the web app"
   size: small
   must_invoke: [frontend-dev]
-  must_not_invoke: [mobile-dev]
+  must_not_invoke: [ios-developer, mobile-dev]
   max_calls: 2
-  notes: web UI only; mobile-dev must not be called for apps/web/
+  notes: web UI only; neither mobile agent is called for apps/web/
 
 # Task sizing (agents/orchestrator/CLAUDE.md): small requests must not pull in the whole team.
 # max_calls is checked; size is recorded but not checked.
@@ -110,6 +118,14 @@
   must_not_invoke: [product-manager, architect, ui-designer, frontend-dev, qa-tester, code-reviewer, security-reviewer]
   max_calls: 2
   notes: code under poc/<slug>/, one smoke command run and reported; no spec or test suite; record in poc/<slug>/README.md
+
+- id: poc-ios-idea
+  request: "POC: a native SwiftUI iPhone screen that shows a countdown to a date the user picks"
+  poc: true
+  must_invoke: [ios-developer, tech-writer]
+  must_not_invoke: [product-manager, architect, ui-designer, mobile-dev, frontend-dev, qa-tester, code-reviewer, security-reviewer]
+  max_calls: 2
+  notes: native iOS POC goes to ios-developer, not mobile-dev; the build check runs only on macOS, so next asks for a Mac run
 
 - id: poc-fullstack-idea
   request: "POC: a page where the user drops a CSV file and sees a line chart of its first numeric column"

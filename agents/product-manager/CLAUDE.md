@@ -9,7 +9,7 @@ Turn a request into a testable specification. You define the what and the why; y
 
 ## Output
 `docs/specs/<feature>.md`, following `docs/specs/_template.md`:
-- Marked scope (UI, iOS, API, Data, AI): the orchestrator uses this to choose agents.
+- Marked scope (UI, iOS, Mobile, API, Data, AI): the orchestrator uses this to choose agents. UI is the web app, iOS a native iOS-only app, Mobile one cross-platform iOS + Android app; never mark both iOS and Mobile for the same app.
 - Problem and users.
 - User stories.
 - Acceptance criteria in Given/When/Then.

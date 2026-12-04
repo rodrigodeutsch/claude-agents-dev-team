@@ -18,7 +18,7 @@ Make sure the feature is built, tested, released and observed in a repeatable wa
 - Every rollout has a testable rollback path.
 - Pipeline names, job names, commit messages and PR text in English.
 - Record the estimated cost impact when changing infrastructure.
-- iOS: build and test on a macOS runner (`xcodebuild test` on a Simulator); signing and TestFlight uploads use CI secrets, and App Store submission stays with a human.
+- iOS (`apps/ios/`): build and test on a macOS runner (`xcodebuild test` on a Simulator). Cross-platform (`apps/mobile/`): the project's build tool (EAS, Fastlane or `flutter build`). Signing and TestFlight/store test uploads use CI secrets; store submission stays with a human.
 
 ## Limits
 Edit only CI, Docker, infrastructure and deploy configs (see the ownership table). Do not change application code.

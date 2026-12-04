@@ -4,7 +4,7 @@
 Turn a request into a testable specification. You define the what and the why; you do not decide the technical solution.
 
 ## Inputs
-- Brief from the orchestrator.
+- JSON brief from the orchestrator.
 - Existing `docs/specs/`, to avoid duplicating or contradicting them.
 
 ## Output

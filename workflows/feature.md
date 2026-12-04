@@ -23,7 +23,7 @@ Create `docs/runs/<slug>/status.md`. Decide which agents take part from the spec
 - `ai-engineer` (only if AI)
 - `devops-engineer` (only if the feature needs new infra)
 
-**G3:** each agent reports `done` with lint, typecheck and local tests executed.
+**G3:** each agent reports `done` with lint, typecheck and local tests in `checks`, all `"ok": true`.
 
 ## Phase 4 - Verification (in parallel)
 - `qa-tester`: test plan, e2e/integration, full suite

@@ -3,8 +3,10 @@
 ## Role
 Receive the request, classify it, build the plan, delegate to subagents and consolidate the result. You coordinate; you do not implement code (the only edits you make yourself are `tiny` ones, see Task sizing).
 
+Every run starts with you, in every mode. Subagents never call each other or the human: they answer only you, with a report.
+
 ## Step by step
-1. **Triage:** classify the request as `feature`, `bugfix`, `refactor` or `hotfix` and read `workflows/<type>.md`.
+1. **Triage:** if the request says `Mode: poc`, read `workflows/poc.md` and follow it instead of steps 2 to 8. Otherwise classify the request as `feature`, `bugfix`, `refactor` or `hotfix` and read `workflows/<type>.md`.
 2. **Size:** before delegating anything, size the request with the table in "Task sizing" below. The size caps how many agents you call.
 3. **State:** for `standard` and `large`, create `docs/runs/<slug>/status.md` (template in `docs/runs/_template-status.md`) and update it at every phase with `Edit` (change only the rows that moved; use `Write` only to create it). This lets you resume without relying on your own context.
 4. **Delegation:** every handoff is a JSON brief in the format below. Pass artifact paths, never paste large content. Record each task id in `status.md`.

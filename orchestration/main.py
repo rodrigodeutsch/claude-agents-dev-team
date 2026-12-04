@@ -3,7 +3,7 @@
 Usage:
   python orchestration/main.py "Add Google login" --mode with-approval
   python orchestration/main.py "Add Google login" --usage-out run.json
-  python orchestration/main.py "QR code endpoint for any URL" --poc   # one cheap agent
+  python orchestration/main.py "QR code endpoint for any URL" --poc   # orchestrator in cheap POC mode
   python orchestration/main.py "Fix the Save button" --max-agent-calls 3
   python orchestration/main.py --dry-run     # only validates and lists the agents
 """
@@ -13,8 +13,7 @@ import json
 import sys
 from pathlib import Path
 
-from loader import load_orchestrator, load_poc, load_subagents
-from runner import format_usage, run_request
+from runner import format_usage, run_request, run_settings
 
 
 def describe(name: str, a: dict) -> str:
@@ -28,12 +27,11 @@ def describe(name: str, a: dict) -> str:
 
 
 def dry_run(poc: bool = False):
-    if poc:
-        a = load_poc()
-        print(describe("poc", a) + f"  max_budget_usd={a['max_budget_usd'] or '-'}")
-        return
-    print(describe("orchestrator", load_orchestrator()))
-    for name, a in load_subagents().items():
+    s = run_settings("poc" if poc else "with-approval")
+    print(f"mode={s['mode']} max_agent_calls={s['max_agent_calls'] or '-'} "
+          f"max_budget_usd={s['max_budget_usd'] or '-'}")
+    print(describe("orchestrator", s["orchestrator"]))
+    for name, a in s["subagents"].items():
         print(describe(name, a))
 
 
@@ -61,10 +59,9 @@ def main():
     p.add_argument("--max-agent-calls", type=int,
                    help="hard cap on subagent calls; further Agent calls are denied")
     p.add_argument("--poc", action="store_true",
-                   help="minimum-token POC mode: one cheap agent, no gates (workflows/poc.yaml)")
+                   help="cheap POC mode: the orchestrator delegates to one specialist, no gates "
+                        "(workflows/poc.yaml)")
     args = p.parse_args()
-    if args.poc and args.max_agent_calls is not None:
-        p.error("--max-agent-calls does not apply to --poc, which has no subagents")
 
     if args.dry_run:
         dry_run(args.poc)

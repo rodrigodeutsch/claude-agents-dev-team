@@ -236,4 +236,4 @@ Try it on a throwaway copy of your project that has `orchestration/` and `agents
 
 Not covered yet: per-role write scopes are not enforced, there is no `Stop` hook (add your test command), model and effort of converted roles follow the main session, and `evals.py` only measures the multi-agent mode.
 
-Includes `grill-me`, `grilling`, `writing-for-agents`, `tdd`, `diagnosing-bugs` and `retro` from [mattpocock/skills](https://github.com/mattpocock/skills) (MIT, see `vendor/mattpocock-skills/LICENSE`). `tdd` also mentions the `codebase-design` and `code-review` skills, which are not included.
+Includes `grill-me`, `grilling`, `writing-for-agents`, `tdd` and `retro` from [mattpocock/skills](https://github.com/mattpocock/skills) (MIT, see `vendor/mattpocock-skills/LICENSE`). `tdd` also mentions the `codebase-design` and `code-review` skills, which are not included.

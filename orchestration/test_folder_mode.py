@@ -30,7 +30,7 @@ class FolderModeTest(unittest.TestCase):
 
     def test_vendored_skills_ship_with_license(self):
         for name in ("grill-me", "grilling", "writing-for-agents", "tdd",
-                     "diagnosing-bugs", "retro"):
+                     "retro"):
             self.assertIn(f".claude/skills/{name}/SKILL.md", self.files)
         self.assertIn("MIT", self.files[".claude/skills/MATTPOCOCK-LICENSE"])
 

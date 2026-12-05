@@ -99,7 +99,7 @@ class PocConfigTest(unittest.TestCase):
         self.assertEqual(load_poc(self._write(base))["specialists"], ["backend-dev"])
 
     def test_poc_run_goes_through_the_orchestrator(self):
-        s = run_settings("poc")
+        s = run_settings("poc", with_agents=["ios-developer", "mobile-dev"])
         orch = load_orchestrator()
         self.assertEqual(s["orchestrator"]["prompt"], orch["prompt"])
         self.assertIn("Mode: poc", s["orchestrator"]["prompt"])
@@ -154,7 +154,7 @@ class OrchestratorOnlyTest(unittest.TestCase):
             opts = build_options(mode=mode)
             self.assertEqual(opts.system_prompt, load_orchestrator()["prompt"])
             self.assertIn("Agent", opts.allowed_tools)
-        self.assertEqual(set(build_options(mode="poc").agents), set(load_poc()["specialists"]) | {"tech-writer"})
+        self.assertEqual(set(build_options(mode="poc", with_agents=["ios-developer", "mobile-dev"]).agents), set(load_poc()["specialists"]) | {"tech-writer"})
 
 
 class CostCasesTest(unittest.TestCase):

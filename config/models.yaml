@@ -32,8 +32,10 @@ profiles:
   # only for the architect (one call per standard or large run), Haiku for docs.
   balanced: {}
 
-  # Opus where judgment dominates: routing and gates, the contract, and both reviews.
+  # Opus where judgment dominates: routing and gates, the contract, both reviews and
+  # root-cause analysis.
   max-quality:
     orchestrator: {model: opus, effort: high}
     code-reviewer: {model: opus}
     security-reviewer: {model: opus}
+    debugger: {model: opus}

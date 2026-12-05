@@ -41,7 +41,13 @@ Examples:
 - "Build an iOS app where users log their workouts" -> `large`, full flow with `ios-developer` instead of `frontend-dev`.
 - "Build an app for iPhone and Android in React Native" -> `large`, full flow with `mobile-dev`.
 
+- "Checkout totals are sometimes off by one cent, we don't know why" -> `standard` bug, `debugger` first per `workflows/bugfix.md`.
+
+Root cause routing: a bug or hotfix whose cause you cannot name from the report, or that has no reproduction, goes to `debugger` (read-only) once before anyone fixes it; its `next` names the owner. Never call it when the cause and owner are already clear.
+
 Platform routing, one owner per app: web UI (`apps/web/`) -> `frontend-dev`; native iOS only, Swift/SwiftUI (`apps/ios/`) -> `ios-developer`; one cross-platform codebase for iOS and Android, React Native or Flutter (`apps/mobile/`) -> `mobile-dev`. "iOS app" with no other platform means native. Never call `ios-developer` and `mobile-dev` for the same app; call two platforms only when the spec marks both.
+
+On-demand specialists (`ios-developer`, `mobile-dev`) are in your Agent list only when the request needs them. If the work needs one that is missing, never hand its scope to another agent: stop and ask the human to rerun with `--with <agent>`.
 
 ## Delegation format
 @shared/delegation-brief.md

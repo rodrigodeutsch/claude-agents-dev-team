@@ -2,7 +2,7 @@
 
 This file is the single source of truth for which agents a bug uses and how many calls it takes. `agents/orchestrator/CLAUDE.md`, `README.md` and `evals/cases.yaml` refer to it instead of repeating counts.
 
-Bug without a reproduction: stop and ask the human for the steps.
+Bug without a reproduction: call `debugger` once to find one from the code, logs and git history. If it returns `needs_input`, stop and ask the human for the steps.
 
 ## 1. Pick a tier
 
@@ -22,10 +22,11 @@ Otherwise it is **standard**. Record the tier and the reason in `docs/runs/<slug
 
 If any agent finds the bug is not trivial (another owner, contract, data or security impact), switch to standard from the step it reached. Do not restart.
 
-## 2b. Standard: 4 to 5 calls
+## 2b. Standard: 4 to 6 calls
 
+0. `debugger`, only when the cause is unknown (you cannot name the module and owner from the report): returns the root cause at `file:line` and the owner. Skip it when the cause is clear.
 1. `qa-tester`: writes the test that reproduces the bug and confirms it fails.
-2. Owning agent (`backend-dev`, `frontend-dev`, `ios-developer` or `mobile-dev`; `database-engineer` if it is a data issue): fixes it until the test passes, without refactoring what is not part of the bug.
+2. Owning agent (`backend-dev`, `frontend-dev`, `ios-developer` or `mobile-dev`; `database-engineer` if it is a data issue; the one `debugger` named, if it ran): fixes it, with the `debugger` finding in the brief's `findings`, until the test passes, without refactoring what is not part of the bug.
 3. `qa-tester`: runs the full suite to check for regressions.
 4. `code-reviewer`. Add `security-reviewer` in parallel if the code touches authentication, authorization or user input.
 

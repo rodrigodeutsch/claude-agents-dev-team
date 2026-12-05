@@ -223,3 +223,17 @@ It prints one line per profile: cases passed (`must_invoke`, `must_not_invoke`, 
 - Add a rule to the agent's `CLAUDE.md` when it makes the same mistake a second time, instead of bloating it upfront.
 - Keep each `CLAUDE.md` under 200 lines and its instructions verifiable.
 - Add agents by creating `agents/<name>/` with both files; the loader finds them automatically.
+
+## Folder mode (experimental)
+
+An alternative layout for comparing token cost: one main session, implementers as path-scoped rules, process roles and workflows as skills, and only `code-reviewer`, `security-reviewer` and `debugger` as subagents. The multi-agent mode is unchanged.
+
+```
+python orchestration/export_folder_mode.py --out build/folder-mode [--profile economy]
+```
+
+Try it on a throwaway copy of your project that has `orchestration/` and `agents/`: copy the generated `CLAUDE.md` and `.claude/` over it (this replaces its `CLAUDE.md`).
+
+Not covered yet: per-role write scopes are not enforced, there is no `Stop` hook (add your test command), model and effort of converted roles follow the main session, and `evals.py` only measures the multi-agent mode.
+
+Includes `grill-me`, `grilling`, `writing-for-agents` and `tdd` from [mattpocock/skills](https://github.com/mattpocock/skills) (MIT, see `vendor/mattpocock-skills/LICENSE`). `tdd` also mentions the `codebase-design` and `code-review` skills, which are not included.

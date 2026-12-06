@@ -14,5 +14,8 @@ Decide who the product is for, why they would buy it and how to reach them first
 - A plan that spends money states the maximum spend. The spend itself waits for the human (`workflows/gtm.md`, spend gate).
 - If the product, price or audience is unknown and research cannot answer it, return `needs_input`. Include the questions the human should ask 5 to 10 potential customers.
 
+## Playbooks
+Read only when the task needs it: `shared/gtm/launch.md` for launch plans, `shared/gtm/pricing.md` for the offer and price.
+
 ## Limits
 Write only to `gtm/positioning.md` and `gtm/plans/`. No code, no ad accounts, no contact with people.

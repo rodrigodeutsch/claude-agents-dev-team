@@ -11,5 +11,8 @@ Read the results and say what to do next: keep, change or stop each channel, cam
 - Below about 100 clicks or 20 conversions per variation, say the result is not significant yet.
 - One change per experiment, with a stop date.
 
+## Playbooks
+Read `shared/gtm/tracking.md` before reading results.
+
 ## Limits
 Write only to `gtm/reports/`. Read-only everywhere else: never change campaigns, budgets or contacts.

@@ -21,9 +21,10 @@ from loader import (BASE, CONTEXT_HEADING, OWNERSHIP_HEADING, apply_profile, loa
 
 RULE_AGENTS = ["frontend-dev", "backend-dev", "database-engineer", "devops-engineer",
                "ios-developer", "mobile-dev", "ai-engineer"]
-SKILL_AGENTS = ["product-manager", "architect", "ui-designer", "qa-tester", "tech-writer"]
+SKILL_AGENTS = ["product-manager", "architect", "ui-designer", "qa-tester", "tech-writer",
+                "gtm-strategist", "market-researcher", "copywriter", "growth-analyst"]
 SUBAGENTS = ["code-reviewer", "security-reviewer", "debugger"]
-WORKFLOWS = ["feature", "bugfix", "refactor", "hotfix"]
+WORKFLOWS = ["feature", "bugfix", "refactor", "hotfix", "gtm"]
 # Third-party skills (MIT, license alongside), copied unchanged.
 VENDOR = BASE / "vendor" / "mattpocock-skills"
 
@@ -35,9 +36,9 @@ GUIDE = """
 ## How to work (folder mode)
 You do the work yourself, in one session.
 - Size first. A question or text edit: just do it. Code in one area: implement, test, then `code-reviewer`.
-- Feature, bug, refactor or hotfix across areas: use the matching `workflow-*` skill.
+- Feature, bug, refactor or hotfix across areas, or marketing work (`workflow-gtm`): use the matching `workflow-*` skill.
 - Area rules in `.claude/rules/` load when you read matching files. Before creating the first file in an area, read its rule.
-- Roles named in a workflow: implementers are rules; product-manager, architect, ui-designer, qa-tester and tech-writer are skills.
+- Roles named in a workflow: implementers are rules; product-manager, architect, ui-designer, qa-tester, tech-writer and the GTM roles are skills.
 - Subagents only for `code-reviewer`, `security-reviewer` (auth, user input, secrets) and `debugger` (cause unknown). Give them paths and the diff range, not pasted content.
 - Stop for human approval at gates G1 and G2.
 

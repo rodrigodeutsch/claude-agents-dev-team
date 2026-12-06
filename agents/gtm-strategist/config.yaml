@@ -1,0 +1,7 @@
+model: sonnet
+tools: [Read, Grep, Glob, Write, Edit, WebSearch]
+description: "Go-to-market lead: writes gtm/positioning.md (audience, problem, offer, price, message, first channel) and launch or campaign plans. Use first in workflows/gtm.md."
+max_turns: 25
+effort: medium
+# Loaded only when the request (or a spec it names) mentions one of these words, or with --with gtm-strategist.
+on_demand: [marketing, go-to-market, gtm, positioning, product launch, campaign, advertising, ads, sell, selling, pricing strategy, icp, crm]

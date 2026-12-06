@@ -1,0 +1,5 @@
+model: haiku
+tools: [Read, Grep, Glob, Write]
+description: "Selling copy from gtm/positioning.md: landing page sections, ad variations, emails, social posts, with channel limits and compliance checks. Use in workflows/gtm.md."
+max_turns: 15
+on_demand: [marketing, go-to-market, gtm, positioning, product launch, campaign, advertising, ads, sell, selling, copywriting, ad copy, headlines, newsletter]

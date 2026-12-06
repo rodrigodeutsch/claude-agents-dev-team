@@ -163,6 +163,13 @@ class OnDemandTest(unittest.TestCase):
         self.assertIn("ios-developer", self.names("Build an iOS app where users log workouts"))
         self.assertIn("mobile-dev", self.names("Build an app for iPhone and Android in React Native"))
 
+    def test_gtm_agents_join_only_marketing_requests(self):
+        gtm = {"gtm-strategist", "market-researcher", "copywriter", "growth-analyst"}
+        self.assertFalse(gtm & self.names("Let users export their order history as CSV"))
+        self.assertFalse(gtm & self.names("Add a sales report endpoint"))
+        self.assertTrue(gtm <= self.names("Plan the marketing for our invoicing app"))
+        self.assertIn("copywriter", self.names("Write Google Ads headlines for the app"))
+
     def test_whole_words_only(self):
         # "swiftly" must not pull in the iOS agent.
         self.assertNotIn("ios-developer", self.names("Fix the report swiftly"))

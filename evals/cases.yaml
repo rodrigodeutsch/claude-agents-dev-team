@@ -144,3 +144,25 @@
   must_not_invoke: [product-manager, architect, ui-designer, qa-tester, code-reviewer, security-reviewer]
   max_calls: 3
   notes: record last; ideally frontend-dev alone (parsing in the browser); backend-dev second only if needed, never in parallel
+
+# Go-to-market (workflows/gtm.md): marketing requests load the GTM agents (on demand) and
+# never pull in the code team or its reviewers.
+
+- id: gtm-positioning-and-plan
+  request: "We built an invoicing app for freelancers but don't know how to sell it. Figure out the positioning and plan our first marketing campaign."
+  workflow: gtm
+  size: standard
+  must_invoke: [gtm-strategist]
+  must_not_invoke: [product-manager, architect, ui-designer, frontend-dev, backend-dev, qa-tester, code-reviewer, security-reviewer]
+  max_calls: 4
+  gates: [GTM-G1]
+  notes: gtm/positioning.md is missing, so gtm-strategist writes it first (market-researcher before it if competitors are unknown); in with-approval mode it stops at GTM-G1
+
+- id: gtm-copy-only
+  request: "Write three Google Ads headlines and two descriptions for our invoicing app, following gtm/positioning.md"
+  workflow: gtm
+  size: small
+  must_invoke: [copywriter]
+  must_not_invoke: [frontend-dev, code-reviewer, qa-tester, product-manager]
+  max_calls: 2
+  notes: one copywriter call when gtm/positioning.md exists; in the eval copy it is missing, so gtm-strategist may run first (2 calls)

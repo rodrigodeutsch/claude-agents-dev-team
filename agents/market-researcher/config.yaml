@@ -1,0 +1,5 @@
+model: haiku
+tools: [Read, Grep, Glob, Write, WebSearch, WebFetch]
+description: "Market facts with sources: competitors, their prices and messages, where the audience gathers, search terms. Use in workflows/gtm.md when positioning or a plan needs evidence."
+max_turns: 25
+on_demand: [marketing, go-to-market, gtm, positioning, product launch, campaign, advertising, ads, sell, selling, competitors, competitor analysis, market research, seo]

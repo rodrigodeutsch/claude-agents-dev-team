@@ -1,6 +1,6 @@
 # Multi-agent development team (Claude)
 
-One orchestrator and 15 subagents covering product, design, front-end, native iOS, cross-platform mobile, back-end, data, AI, quality, debugging, security, DevOps and documentation. Each agent has a folder with its `CLAUDE.md` (its prompt) and a `config.yaml` (model, tools and description).
+One orchestrator and 19 subagents covering product, design, front-end, native iOS, cross-platform mobile, back-end, data, AI, quality, debugging, security, DevOps, documentation and go-to-market (positioning, research, copy, results). Each agent has a folder with its `CLAUDE.md` (its prompt) and a `config.yaml` (model, tools and description).
 
 ## Structure
 
@@ -10,7 +10,8 @@ agents/<name>/CLAUDE.md    agent prompt
 agents/<name>/config.yaml  model, tools, description, limits
 config/models.yaml         model profiles: economy, balanced (default), max-quality
 shared/                    delegation format, output format, definition of done, POC rules and record
-workflows/                 feature, bugfix, refactor, hotfix, poc
+workflows/                 feature, bugfix, refactor, hotfix, poc, gtm
+gtm/                       go-to-market artifacts (positioning template; plans, research, copy, reports)
 docs/                      specs, contracts, design, ADRs, runs (templates included)
 evals/cases.yaml           cases to test the orchestrator's triage
 orchestration/             loader, runner (Agent SDK), eval runner and exporter for Claude Code
@@ -36,6 +37,10 @@ orchestration/             loader, runner (Agent SDK), eval runner and exporter 
 | debugger | bugfix/hotfix (if the cause is unknown) | sonnet | read-only |
 | devops-engineer | delivery | sonnet | CI, Docker, infra |
 | tech-writer | delivery | haiku | docs, README, CHANGELOG |
+| gtm-strategist | go-to-market (on demand) | sonnet | `gtm/positioning.md`, `gtm/plans/` |
+| market-researcher | go-to-market (on demand) | haiku | `gtm/research/` |
+| copywriter | go-to-market (on demand) | haiku | `gtm/copy/` |
+| growth-analyst | go-to-market (on demand) | haiku | `gtm/reports/` |
 
 ## Who talks to whom
 
@@ -142,6 +147,25 @@ Each `config.yaml` can set:
 `tools` cannot hold patterns like `Bash(git diff *)`: listing Bash grants all of it. So `bash_allow` is enforced by `orchestration/bash_policy.py`, which also refuses chaining (`;`, `&&`, `|`), redirects, substitutions and write flags (`--output`, `--fix`). The reviewers use it to stay on `git diff`/`log`/`show` and linters, and the `debugger` on git history and test runners; add your stack's tools to their lists. Every agent with Bash, implementers included, also goes through a deny-list in the same file: git commands that skip hooks or destroy work (`--no-verify`, `commit -n`, `push --force`, `reset --hard`, `clean -f`, `core.hooksPath`, `HUSKY=0`) are refused anywhere in the command. Tests: `python -m unittest discover orchestration`.
 
 On-demand specialists keep the roster small: every listed agent adds its description to each orchestrator turn and one more routing choice. Platform specialists used in few runs (`ios-developer`, `mobile-dev`) are on demand; core agents stay always loaded. If a run needs one that was not loaded, the orchestrator stops and asks to rerun with `--with <agent>` instead of handing the work to another agent. A new rare specialist (Android native, desktop) should be added the same way.
+
+## Go-to-market team
+
+For selling the product, not building it: positioning, market research, copy and results. The four agents are on demand (keywords such as `marketing`, `campaign`, `ads`, `go-to-market`), so a development run never carries their descriptions, and they go through the orchestrator like everyone else. `workflows/gtm.md` sets the paths and call counts:
+
+| Request | Agents |
+|---|---|
+| Copy, when `gtm/positioning.md` exists | `copywriter` |
+| Results or a report | `growth-analyst` |
+| Positioning, "how do I sell X" | `market-researcher` if needed, then `gtm-strategist` |
+| Launch or campaign plan | `market-researcher` if needed, `gtm-strategist`, `copywriter` |
+
+Everything starts from `gtm/positioning.md` (template in `gtm/_template-positioning.md`): who buys, the pain, the alternatives, the offer and price, the message and one starting channel. Every GTM agent reads it, so briefs stay short. In `with-approval` mode the run stops at GTM-G1 for you to approve it.
+
+Spend gate: no agent spends money or reaches customers on its own (campaigns, budgets, emails, posts, CRM writes). It writes a ready-to-apply draft and asks; only you apply it. Copy is written in the target market's language; everything else stays in English.
+
+```
+python orchestration/main.py "We don't know how to sell our invoicing app. Write the positioning and plan a first campaign"
+```
 
 ## Design principles
 

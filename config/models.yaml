@@ -13,7 +13,7 @@
 # orchestrator, the implementers and the POC record writer (tech-writer) to haiku whatever
 # the profile says. Only TEAM_MODEL_<AGENT> and --model win over it.
 #
-# Trade-offs and estimated cost per profile: README.md, "Choosing models".
+# Trade-offs and estimated cost per profile: README.md, "Cost control", item 4 (model profiles).
 # Compare profiles with data: python orchestration/evals.py --profile economy --profile balanced
 
 default: balanced

@@ -32,7 +32,7 @@ Create `docs/runs/<slug>/status.md`. Decide which agents take part from the spec
 - `code-reviewer`
 - `security-reviewer`
 
-`blocker` or `major` findings go back to the owning agent. At most 2 cycles; after that, escalate to the human.
+`blocker` or `major` findings go back to the owning agent, followed by a scoped re-review (orchestrator rule 7). At most 2 cycles; after that, escalate to the human.
 
 ## Phase 5 - Delivery
 - `devops-engineer`: final pipeline and `rollout.md` (for iOS or Mobile: mobile CI build and TestFlight/store test upload)

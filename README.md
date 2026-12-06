@@ -37,7 +37,7 @@ orchestration/             loader, runner (Agent SDK), eval runner and exporter 
 | security-reviewer | verification | sonnet | read-only |
 | debugger | bugfix/hotfix (if the cause is unknown) | sonnet | read-only |
 | devops-engineer | delivery | sonnet | CI, Docker, infra |
-| tech-writer | delivery | haiku | docs, README, CHANGELOG |
+| tech-writer | delivery | haiku | docs, README, CHANGELOG (Mermaid diagrams) |
 | gtm-strategist | go-to-market (on demand) | sonnet | `gtm/positioning.md`, `gtm/plans/` |
 | market-researcher | go-to-market (on demand) | haiku | `gtm/research/` |
 | copywriter | go-to-market (on demand) | haiku | `gtm/copy/` |
@@ -142,7 +142,7 @@ Each `config.yaml` can set:
 | Key | Effect | SDK (`main.py`) | Native export |
 |---|---|---|---|
 | `max_turns` | Caps the agent's agentic turns, so a stuck loop stops | `maxTurns` / `max_turns` | `maxTurns` |
-| `effort` | `low` to `max`; drives how much the model thinks. Leave it out for models without effort support (haiku) | `effort` | `effort` |
+| `effort` | `low` to `max`; drives how much the model thinks. Leave it out for models without effort support | `effort` | `effort` |
 | `bash_allow` | Restricts Bash to these command patterns | PreToolUse hook on the session | PreToolUse hook in frontmatter |
 | `on_demand` | Keywords; the agent joins a run only when one appears as a whole word in the request (or in a `docs/specs/*.md` it names), or with `--with AGENT` / `TEAM_WITH=a,b` | Left out of `agents`, so its description is not in the orchestrator's context | Ignored: all agents are exported |
 
@@ -187,7 +187,8 @@ python orchestration/main.py "We don't know how to sell our invoicing app. Write
 - **JSON messages:** delegation briefs and subagent reports are strict JSON with schemas in `shared/schemas/`, validated by hooks at runtime (see [docs/protocol.md](docs/protocol.md)).
 - **Effort scaling:** every request is sized first (see [Cost control](#cost-control)); only a large feature uses the whole flow.
 - **Human gates** at G1 (spec) and G2 (contract and design) in `with-approval` mode.
-- **Independent review:** reviewers are read-only and do not implement fixes.
+- **Independent review:** reviewers are read-only, read one `git diff <base>` (from the brief's `base`) and do not implement fixes.
+- **Bounded fix loop:** only `blocker`/`major` findings start a cycle, all in one brief to the owner; each cycle ends with a scoped re-review; after 2 cycles the human decides.
 - **Operational safety:** no agent runs commands against production.
 
 ## Cost control
@@ -221,7 +222,7 @@ python orchestration/main.py "POC: QR code endpoint for any URL" --poc
 python orchestration/main.py --dry-run --poc                     # show the POC settings
 ```
 
-Settings live in `workflows/poc.yaml`: orchestrator and specialists on `haiku`, only the six implementers available to build, `max_agent_calls: 2` for them enforced by a hook, plus one reserved call for the `writer` (`tech-writer` on `haiku`, 8 turns, Read/Glob/Write only) that never takes a builder's slot and cannot be repeated, and `max_budget_usd: 1.2` for the whole run, record included, unless you pass `--max-budget-usd`. Specialists get `shared/poc-rules.md` appended to their prompt, which overrides their test, lint and ownership rules for that run; the writer gets `shared/poc-record.md`, which limits it to the one record file. If an idea survives, run it again without `--poc`.
+Settings live in `workflows/poc.yaml`: orchestrator and specialists on `haiku`, only the seven implementers available to build, `max_agent_calls: 2` for them enforced by a hook, plus one reserved call for the `writer` (`tech-writer` on `haiku`, 8 turns, Read/Glob/Write only) that never takes a builder's slot and cannot be repeated, and `max_budget_usd: 1.2` for the whole run, record included, unless you pass `--max-budget-usd`. Specialists get `shared/poc-rules.md` appended to their prompt, which overrides their test, lint and ownership rules for that run; the writer gets `shared/poc-record.md`, which limits it to the one record file. If an idea survives, run it again without `--poc`.
 
 **4. Model profiles:** every agent's model is set in one place. `agents/<name>/config.yaml` holds the defaults, and `config/models.yaml` defines profiles that change only what differs:
 
@@ -229,7 +230,7 @@ Settings live in `workflows/poc.yaml`: orchestrator and specialists on `haiku`, 
 |---|---|---|---|---|---|
 | `economy` | haiku | sonnet | sonnet | haiku | about 80% less |
 | `balanced` (default) | sonnet | opus | sonnet | sonnet (tech-writer haiku) | about 15 to 25% less |
-| `max-quality` | opus | opus | opus | sonnet (tech-writer haiku) | about 10% more |
+| `max-quality` | opus | opus | opus (debugger too) | sonnet (tech-writer haiku) | about 10% more |
 
 Estimates are against the previous setup (orchestrator and architect on Opus, about 40% of a large run's cost), from list prices per million input/output tokens: Opus $4/$20, Sonnet $2/$10, Haiku $0.10/$0.50. They assume the aliases resolve to the current models and that a cheaper model does not need more turns or fix cycles; the evals below measure that.
 

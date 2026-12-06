@@ -127,7 +127,17 @@ def _limits(name: str, cfg: dict) -> dict:
         or not all(isinstance(w, str) and w.strip() and w == w.lower() for w in on_demand)
     ):
         raise ValueError(f"{name}: on_demand must be a non-empty list of lowercase keywords")
-    return {"max_turns": max_turns, "effort": effort, "bash_allow": bash_allow, "on_demand": on_demand}
+    mcp_servers = cfg.get("mcp_servers")
+    if mcp_servers is not None:
+        from mcp_config import load_mcp
+        known = load_mcp()
+        if not isinstance(mcp_servers, list) or not mcp_servers or set(mcp_servers) - set(known):
+            raise ValueError(f"{name}: mcp_servers must be a non-empty list of servers from config/mcp.yaml")
+    mcp_write = cfg.get("mcp_write", False)
+    if not isinstance(mcp_write, bool) or (mcp_write and not mcp_servers):
+        raise ValueError(f"{name}: mcp_write must be true or false, and needs mcp_servers")
+    return {"max_turns": max_turns, "effort": effort, "bash_allow": bash_allow, "on_demand": on_demand,
+            "mcp_servers": mcp_servers, "mcp_write": mcp_write}
 
 
 def load_all(with_root: bool = True) -> dict:

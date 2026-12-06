@@ -1,6 +1,6 @@
 # Multi-agent development team (Claude)
 
-One orchestrator and 19 subagents covering product, design, front-end, native iOS, cross-platform mobile, back-end, data, AI, quality, debugging, security, DevOps, documentation and go-to-market (positioning, research, copy, results). Each agent has a folder with its `CLAUDE.md` (its prompt) and a `config.yaml` (model, tools and description).
+One orchestrator and 20 subagents covering product, design, front-end, native iOS, cross-platform mobile, back-end, data, AI, quality, debugging, security, DevOps, documentation and go-to-market (positioning, research, copy, paid ads, results). Each agent has a folder with its `CLAUDE.md` (its prompt) and a `config.yaml` (model, tools and description).
 
 ## Structure
 
@@ -9,6 +9,7 @@ CLAUDE.md                  shared rules (stack, conventions, file ownership)
 agents/<name>/CLAUDE.md    agent prompt
 agents/<name>/config.yaml  model, tools, description, limits
 config/models.yaml         model profiles: economy, balanced (default), max-quality
+config/mcp.yaml            MCP servers (ads, analytics) and which of their tools are reads
 shared/                    delegation format, output format, definition of done, POC rules and record
 workflows/                 feature, bugfix, refactor, hotfix, poc, gtm
 gtm/                       go-to-market artifacts (positioning template; plans, research, copy, reports)
@@ -41,6 +42,7 @@ orchestration/             loader, runner (Agent SDK), eval runner and exporter 
 | market-researcher | go-to-market (on demand) | haiku | `gtm/research/` |
 | copywriter | go-to-market (on demand) | haiku | `gtm/copy/` |
 | growth-analyst | go-to-market (on demand) | haiku | `gtm/reports/` |
+| ads-manager | go-to-market (on demand) | sonnet | `gtm/campaigns/` |
 
 ## Who talks to whom
 
@@ -150,18 +152,29 @@ On-demand specialists keep the roster small: every listed agent adds its descrip
 
 ## Go-to-market team
 
-For selling the product, not building it: positioning, market research, copy and results. The four agents are on demand (keywords such as `marketing`, `campaign`, `ads`, `go-to-market`), so a development run never carries their descriptions, and they go through the orchestrator like everyone else. `workflows/gtm.md` sets the paths and call counts:
+For selling the product, not building it: positioning, market research, copy, paid ads and results. The five agents are on demand (keywords such as `marketing`, `campaign`, `ads`, `go-to-market`), so a development run never carries their descriptions, and they go through the orchestrator like everyone else. `workflows/gtm.md` sets the paths and call counts:
 
 | Request | Agents |
 |---|---|
 | Copy, when `gtm/positioning.md` exists | `copywriter` |
 | Results or a report | `growth-analyst` |
 | Positioning, "how do I sell X" | `market-researcher` if needed, then `gtm-strategist` |
-| Launch or campaign plan | `market-researcher` if needed, `gtm-strategist`, `copywriter` |
+| Launch or campaign plan | `market-researcher` if needed, `gtm-strategist`, `copywriter`, `ads-manager` (draft) |
+| Apply an approved draft (`--allow-spend`) | `ads-manager`, creates it paused |
 
 Everything starts from `gtm/positioning.md` (template in `gtm/_template-positioning.md`): who buys, the pain, the alternatives, the offer and price, the message and one starting channel. Every GTM agent reads it, so briefs stay short. In `with-approval` mode the run stops at GTM-G1 for you to approve it.
 
-Spend gate: no agent spends money or reaches customers on its own (campaigns, budgets, emails, posts, CRM writes). It writes a ready-to-apply draft and asks; only you apply it. Copy is written in the target market's language; everything else stays in English.
+Spend gate: no agent spends money or reaches customers on its own (campaigns, budgets, emails, posts, CRM writes). It writes a ready-to-apply draft and asks. You apply it, or rerun with `--allow-spend` so `ads-manager` creates the approved draft, always paused; activating it stays with you.
+
+**Connectors.** `config/mcp.yaml` lists the official MCP servers and gives each only to the agents that name it in `mcp_servers`: `ads-manager` gets Meta Ads and Google Ads, `growth-analyst` gets those plus Google Analytics, read-only. Set the variables to connect them; a server whose variables are missing is left out with a warning, and the agents still plan and draft from files.
+
+| Server | Variables | What the agents can do |
+|---|---|---|
+| `meta-ads` (official, `mcp.facebook.com/ads`) | `META_ADS_ACCESS_TOKEN` | read reports; create and edit campaigns only with `--allow-spend` |
+| `google-ads` (official, `googleads/google-ads-mcp`, needs `pipx`) | `GOOGLE_APPLICATION_CREDENTIALS`, `GOOGLE_PROJECT_ID` | read with GAQL; the server itself cannot create campaigns or change budgets |
+| `ga4` (official, `analytics-mcp`, needs `pipx`) | same as `google-ads` | read reports |
+
+The gate is code, not a prompt: `orchestration/spend_gate.py` allows a tool only when it matches the server's `read_tools`, or when the agent has `mcp_write: true` (only `ads-manager`) and the run has `--allow-spend`. New or unknown tool names are denied, so add a read pattern when a real read is refused. In native Claude Code the exported agents carry the servers (with `${VAR}` unexpanded) and the gate as a hook; writes there need `TEAM_ALLOW_SPEND=1`. Copy is written in the target market's language; everything else stays in English.
 
 ```
 python orchestration/main.py "We don't know how to sell our invoicing app. Write the positioning and plan a first campaign"
@@ -258,6 +271,6 @@ python orchestration/export_folder_mode.py --out build/folder-mode [--profile ec
 
 Try it on a throwaway copy of your project that has `orchestration/` and `agents/`: copy the generated `CLAUDE.md` and `.claude/` over it (this replaces its `CLAUDE.md`).
 
-Not covered yet: per-role write scopes are not enforced, there is no `Stop` hook (add your test command), model and effort of converted roles follow the main session, and `evals.py` only measures the multi-agent mode.
+Not covered yet: per-role write scopes are not enforced, MCP servers and the spend gate are not set up (the GTM roles work from files only), there is no `Stop` hook (add your test command), model and effort of converted roles follow the main session, and `evals.py` only measures the multi-agent mode.
 
 Includes `grill-me`, `grilling`, `writing-for-agents`, `tdd` and `retro` from [mattpocock/skills](https://github.com/mattpocock/skills) (MIT, see `vendor/mattpocock-skills/LICENSE`). `tdd` also mentions the `codebase-design` and `code-review` skills, which are not included.

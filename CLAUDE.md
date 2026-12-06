@@ -44,6 +44,7 @@ Agents do not share context. The source of truth is the files:
 | market-researcher | `gtm/research/` |
 | copywriter | `gtm/copy/` |
 | growth-analyst | `gtm/reports/` |
+| ads-manager | `gtm/campaigns/` |
 | tech-writer | `docs/`, `README.md`, `CHANGELOG.md`; in POC mode only `poc/<slug>/README.md` |
 | code-reviewer, security-reviewer, debugger | nothing (read-only) |
 

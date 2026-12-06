@@ -8,6 +8,7 @@ Usage:
   python orchestration/main.py "Fix the Save button" --profile economy   # config/models.yaml
   python orchestration/main.py "Add Google login" --model architect=sonnet --model orchestrator=opus
   python orchestration/main.py "Fix the login crash" --with ios-developer   # force an on-demand agent
+  python orchestration/main.py "Create the campaign in gtm/campaigns/launch.md" --allow-spend
   python orchestration/main.py --dry-run     # only validates and lists the agents
   python orchestration/main.py --dry-run --profile max-quality   # models a profile would use
 """
@@ -27,6 +28,8 @@ def describe(name: str, a: dict) -> str:
     )
     if a["bash_allow"]:
         line += f"\n{'':<18} bash_allow={a['bash_allow']}"
+    if a.get("mcp_servers"):
+        line += f"\n{'':<18} mcp_servers={a['mcp_servers']} mcp_write={a['mcp_write']}"
     return line
 
 
@@ -45,10 +48,10 @@ def dry_run(poc: bool = False, profile: str | None = None, models: list[str] | N
 async def run(request: str, mode: str, usage_out: Path | None,
               max_turns: int | None, max_budget_usd: float | None,
               max_agent_calls: int | None, profile: str | None, models: list[str] | None,
-              with_agents: list[str] | None):
+              with_agents: list[str] | None, allow_spend: bool = False):
     record = await run_request(request, mode, max_turns=max_turns, max_budget_usd=max_budget_usd,
                                max_agent_calls=max_agent_calls, profile=profile, models=models,
-                               with_agents=with_agents)
+                               with_agents=with_agents, allow_spend=allow_spend)
     print(record.result or "")
     # Usage goes to stderr so stdout stays just the orchestrator's answer.
     print(f"\n[agents] {', '.join(record.agents_invoked) or 'none'}", file=sys.stderr)
@@ -78,6 +81,9 @@ def main():
     p.add_argument("--with", dest="with_agents", action="append", metavar="AGENT",
                    help="load an on-demand specialist (on_demand in its config.yaml) even if the "
                         "request does not mention its keywords (repeatable; also TEAM_WITH=a,b)")
+    p.add_argument("--allow-spend", action="store_true",
+                   help="your explicit yes for this run: agents with mcp_write may call MCP tools "
+                        "that spend money or reach customers (config/mcp.yaml); default: reads only")
     args = p.parse_args()
 
     if args.dry_run:
@@ -85,7 +91,7 @@ def main():
     elif args.request:
         asyncio.run(run(args.request, "poc" if args.poc else args.mode, args.usage_out,
                         args.max_turns, args.max_budget_usd, args.max_agent_calls,
-                        args.profile, args.model, args.with_agents))
+                        args.profile, args.model, args.with_agents, args.allow_spend))
     else:
         p.error("provide a request or use --dry-run")
 

@@ -1,0 +1,10 @@
+model: sonnet
+tools: [Read, Grep, Glob, Write]
+description: "Paid ads on Meta and Google: campaign structure, audiences, budget and tracking as a ready-to-apply draft; reads account results. Never spends without the human's yes. Use in workflows/gtm.md after the plan and copy."
+max_turns: 30
+effort: medium
+# Servers from config/mcp.yaml. Reads always; writes only with mcp_write AND --allow-spend
+# (orchestration/spend_gate.py).
+mcp_servers: [meta-ads, google-ads]
+mcp_write: true
+on_demand: [ads, advertising, campaign, paid media, ppc, roas, meta ads, google ads, facebook ads, instagram ads]

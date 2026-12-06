@@ -18,6 +18,7 @@ The main session's model is yours to pick in Claude Code (/model sonnet).
 import argparse
 
 import yaml
+from mcp_config import load_mcp
 from loader import BASE, AGENTS_DIR, apply_profile, load_agent, model_overrides, profile_name
 
 OUT = BASE / ".claude" / "agents"
@@ -34,9 +35,20 @@ def frontmatter(a: dict) -> dict:
         fm["maxTurns"] = a["max_turns"]
     if a["effort"]:
         fm["effort"] = a["effort"]
+    hooks = []
     if "Bash" in a["tools"]:
         command = f'python3 "$CLAUDE_PROJECT_DIR/orchestration/bash_policy.py" {a["name"]}'
-        fm["hooks"] = {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": command}]}]}
+        hooks.append({"matcher": "Bash", "hooks": [{"type": "command", "command": command}]})
+    if a.get("mcp_servers"):
+        # ${VAR}s stay unexpanded: no secrets in the exported files. Spend gate as a hook;
+        # writes need TEAM_ALLOW_SPEND=1 in the environment of that session.
+        servers = load_mcp()
+        fm["tools"] += "".join(f", mcp__{n}__*" for n in a["mcp_servers"])
+        fm["mcpServers"] = [{n: servers[n]["config"]} for n in a["mcp_servers"]]
+        command = f'python3 "$CLAUDE_PROJECT_DIR/orchestration/spend_gate.py" {a["name"]}'
+        hooks.append({"matcher": "mcp__.*", "hooks": [{"type": "command", "command": command}]})
+    if hooks:
+        fm["hooks"] = {"PreToolUse": hooks}
     return fm
 
 

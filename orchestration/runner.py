@@ -12,6 +12,7 @@ from typing import Any, Callable
 from call_cap import CallCap
 from loader import (BASE, active_agents, apply_poc, apply_profile, load_orchestrator, load_poc, load_subagents,
                     model_overrides, poc_specialist, poc_writer, profile_name, with_from_env)
+from mcp_config import load_mcp, resolve
 from protocol import sdk_hooks
 
 # The subagent tool was called "Task" in older Claude Code versions.
@@ -113,7 +114,7 @@ MODES = ("with-approval", "autonomous", "poc")
 def run_settings(mode: str, max_turns: int | None = None, max_budget_usd: float | None = None,
                  max_agent_calls: int | None = None, profile: str | None = None,
                  models: list[str] | None = None, request: str | None = None,
-                 with_agents: list[str] | None = None) -> dict:
+                 with_agents: list[str] | None = None, allow_spend: bool = False) -> dict:
     """Plain settings for one run, without the SDK, so they can be tested offline.
 
     Every mode, POC included, starts at the orchestrator: it is the system prompt and the
@@ -122,7 +123,9 @@ def run_settings(mode: str, max_turns: int | None = None, max_budget_usd: float 
     settings, narrows the subagents to the implementers listed there plus the POC record
     writer, caps the specialist calls and reserves one call for the writer, and last the per-agent overrides (TEAM_MODEL_<AGENT> env vars, `models` as AGENT=MODEL).
     On-demand specialists (`on_demand` in config.yaml) join only when the request needs
-    them or `with_agents`/TEAM_WITH names them (loader.active_agents).
+    them or `with_agents`/TEAM_WITH names them (loader.active_agents). `allow_spend` is the
+    human's --allow-spend: only then may agents with `mcp_write` call MCP write tools
+    (orchestration/spend_gate.py).
     """
     if mode not in MODES:
         raise ValueError(f"mode must be one of {MODES}")
@@ -159,28 +162,33 @@ def run_settings(mode: str, max_turns: int | None = None, max_budget_usd: float 
         "max_budget_usd": budget,
         "max_agent_calls": max_agent_calls,
         "reserved_calls": reserved,
+        "allow_spend": allow_spend,
     }
 
 
 def build_options(cwd: Path = BASE, mode: str = "with-approval", max_turns: int | None = None,
                   max_budget_usd: float | None = None, max_agent_calls: int | None = None,
                   profile: str | None = None, models: list[str] | None = None,
-                  request: str | None = None, with_agents: list[str] | None = None):
+                  request: str | None = None, with_agents: list[str] | None = None,
+                  allow_spend: bool = False):
     """The only place a run's SDK options are built: always the orchestrator, with its
     subagents, the protocol hooks and the optional limits."""
     from claude_agent_sdk import AgentDefinition, ClaudeAgentOptions, HookMatcher
     from bash_policy import sdk_hook
+    import spend_gate
 
     s = run_settings(mode, max_turns, max_budget_usd, max_agent_calls, profile, models,
-                     request, with_agents)
+                     request, with_agents, allow_spend)
     orch, subagents = s["orchestrator"], s["subagents"]
+    mcp = agent_mcp(subagents)
     agents = {
         name: AgentDefinition(
             description=a["description"],
             prompt=a["prompt"],
-            tools=a["tools"],
+            tools=a["tools"] + [f"mcp__{n}__*" for n in mcp[name]],
             model=a["model"],
-            **optional(maxTurns=a["max_turns"], effort=a["effort"]),
+            **optional(maxTurns=a["max_turns"], effort=a["effort"],
+                       mcpServers=[{n: c} for n, c in mcp[name].items()] or None),
         )
         for name, a in subagents.items()
     }
@@ -193,6 +201,11 @@ def build_options(cwd: Path = BASE, mode: str = "with-approval", max_turns: int 
     pre_tool = hooks["PreToolUse"]
     if policies:
         pre_tool.append(HookMatcher(matcher="Bash", hooks=[sdk_hook(policies)]))
+    # MCP tools that spend money or reach customers (config/mcp.yaml, spend_gate.py).
+    servers = load_mcp()
+    if servers:
+        gate = {n: {"servers": a["mcp_servers"] or [], "write": a["mcp_write"]} for n, a in subagents.items()}
+        pre_tool.append(HookMatcher(matcher="mcp__.*", hooks=[spend_gate.sdk_hook(gate, servers, s["allow_spend"])]))
     if s["max_agent_calls"] is not None:
         pre_tool.append(HookMatcher(matcher="Agent|Task", hooks=[CallCap(s["max_agent_calls"], s["reserved_calls"]).sdk_hook()]))
     return ClaudeAgentOptions(
@@ -208,6 +221,19 @@ def build_options(cwd: Path = BASE, mode: str = "with-approval", max_turns: int 
         ),
         hooks=hooks,
     )
+
+
+def agent_mcp(subagents: dict[str, dict], env: dict | None = None) -> dict[str, dict]:
+    """{agent: {server: expanded config}}. A server whose ${VAR}s are unset is left out with
+    a warning on stderr, so a run without ad accounts still plans and drafts."""
+    import sys
+    out = {}
+    for name, a in subagents.items():
+        ready, missing = resolve(a.get("mcp_servers") or [], env)
+        for server, unset in missing.items():
+            print(f"[mcp] {name}: {server} left out, set {', '.join(unset)}", file=sys.stderr)
+        out[name] = ready
+    return out
 
 
 def apply_message(record: RunRecord, message: Any) -> None:
@@ -243,13 +269,13 @@ async def run_request(request: str, mode: str, cwd: Path = BASE,
                       on_message: Callable[[Any], None] | None = None,
                       max_agent_calls: int | None = None, profile: str | None = None,
                       models: list[str] | None = None,
-                      with_agents: list[str] | None = None) -> RunRecord:
+                      with_agents: list[str] | None = None, allow_spend: bool = False) -> RunRecord:
     """Run one request through the orchestrator. `mode` is with-approval, autonomous or
     poc (see workflows/poc.md); the orchestrator receives it in the prompt."""
     from claude_agent_sdk import query
 
     options = build_options(cwd, mode, max_turns, max_budget_usd, max_agent_calls, profile, models,
-                            request, with_agents)
+                            request, with_agents, allow_spend)
     prompt = f"Mode: {mode}\n\nRequest:\n{request}"
     record = RunRecord()
     async for message in query(prompt=prompt, options=options):

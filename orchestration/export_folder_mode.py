@@ -22,7 +22,7 @@ from loader import (BASE, CONTEXT_HEADING, OWNERSHIP_HEADING, apply_profile, loa
 RULE_AGENTS = ["frontend-dev", "backend-dev", "database-engineer", "devops-engineer",
                "ios-developer", "mobile-dev", "ai-engineer"]
 SKILL_AGENTS = ["product-manager", "architect", "ui-designer", "qa-tester", "tech-writer",
-                "gtm-strategist", "market-researcher", "copywriter", "growth-analyst"]
+                "gtm-strategist", "market-researcher", "copywriter", "growth-analyst", "ads-manager"]
 SUBAGENTS = ["code-reviewer", "security-reviewer", "debugger"]
 WORKFLOWS = ["feature", "bugfix", "refactor", "hotfix", "gtm"]
 # Third-party skills (MIT, license alongside), copied unchanged.

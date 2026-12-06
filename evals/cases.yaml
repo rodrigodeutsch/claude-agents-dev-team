@@ -166,3 +166,12 @@
   must_not_invoke: [frontend-dev, code-reviewer, qa-tester, product-manager]
   max_calls: 2
   notes: one copywriter call when gtm/positioning.md exists; in the eval copy it is missing, so gtm-strategist may run first (2 calls)
+
+- id: gtm-campaign-draft
+  request: "Plan a first Meta Ads campaign for our invoicing app with a 300 dollar cap, following gtm/positioning.md"
+  workflow: gtm
+  size: standard
+  must_invoke: [ads-manager]
+  must_not_invoke: [frontend-dev, backend-dev, code-reviewer, qa-tester]
+  max_calls: 4
+  notes: ads-manager writes gtm/campaigns/<slug>.md and returns needs_input for the spend; without --allow-spend the spend gate denies any campaign write

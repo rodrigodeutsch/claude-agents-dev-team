@@ -55,7 +55,7 @@ flowchart TB
     FILES -- "read via paths in brief" --> AGENTS
 ```
 
-The orchestrator only writes `status.md` and the final report. Which agent may write which folder is fixed by the ownership table in the root `CLAUDE.md`. Reviewers (`code-reviewer`, `security-reviewer`) and the `debugger` only read.
+The orchestrator only writes `status.md` and the final report. Which agent may write which folder is fixed by the ownership table in the root `CLAUDE.md`. Reviewers (`code-reviewer`, `security-reviewer`) and the `debugger` only read. The on-demand go-to-market agents (`gtm-strategist`, `market-researcher`, `copywriter`, `growth-analyst`) follow the same hub-and-spoke rules and write only under `gtm/` (see `workflows/gtm.md`).
 
 ## 2. One delegation round trip
 

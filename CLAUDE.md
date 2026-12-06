@@ -26,6 +26,7 @@ Agents do not share context. The source of truth is the files:
 | Decisions | architect | `docs/adr/` |
 | Design | ui-designer | `docs/design/<feature>.md` |
 | Run state | orchestrator | `docs/runs/<slug>/` |
+| Positioning, GTM plans | gtm-strategist | `gtm/positioning.md`, `gtm/plans/` |
 
 ## File ownership (adjust to your paths)
 
@@ -39,6 +40,10 @@ Agents do not share context. The source of truth is the files:
 | ai-engineer | `prompts/`, `apps/api/ai/`, `evals/ai/` |
 | qa-tester | `tests/e2e/`, `tests/integration/` |
 | devops-engineer | `.github/`, `infra/`, `Dockerfile*`, deploy configs |
+| gtm-strategist | `gtm/positioning.md`, `gtm/plans/` |
+| market-researcher | `gtm/research/` |
+| copywriter | `gtm/copy/` |
+| growth-analyst | `gtm/reports/` |
 | tech-writer | `docs/`, `README.md`, `CHANGELOG.md`; in POC mode only `poc/<slug>/README.md` |
 | code-reviewer, security-reviewer, debugger | nothing (read-only) |
 

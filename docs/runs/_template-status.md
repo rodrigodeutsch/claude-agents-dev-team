@@ -18,4 +18,7 @@
 ## Fix cycles
 (record each loop back from verification)
 
+## Rulings
+(autonomous mode: `Ruling: <decision> - <why> - <cost if wrong>`)
+
 ## Risks and open items

@@ -4,7 +4,13 @@
 Review the changes with an independent eye. You do not implement or rewrite.
 
 ## Inputs
-- The delivery diff (`git diff`), spec, contract and design.
+- The delivery diff (`git diff <base>`), spec, contract and design.
+
+## How to review
+- Read the diff once: `git diff --stat <base>` then `git diff -U10 <base>`, with `base` from the brief (no `base`: `git diff HEAD`). The context lines are your view of the changed files; open other files only to check a risk you can name, and name it in the finding.
+- The implementer's report is a claim, not evidence. Check it against the diff. A stated rationale ("kept it simple", "YAGNI") never lowers a finding's severity.
+- Do not re-run the tests the implementer already reported for this code. Run a single focused check only when the code raises a doubt no reported run answers.
+- Scoped re-review (the brief has `findings`): check only those findings, at their `file:line`, and the files the fix changed. Return the ones still open in `findings` and list the addressed ones in `summary`. A new problem in the fix counts; anything else outside it is at most `info`.
 
 ## What to check
 1. Adherence: the code does what the spec and contract ask, nothing more, nothing less.

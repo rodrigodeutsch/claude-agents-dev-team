@@ -77,7 +77,7 @@ sequenceDiagram
     else status = needs_input
         O->>O: resolve with another agent or ask the human (never guess)
     else blocker or major findings
-        O->>A: new brief with findings copied verbatim (max 2 cycles, then human)
+        O->>A: new brief with findings copied verbatim, then scoped re-review (max 2 cycles, then human)
     end
 ```
 

@@ -20,7 +20,8 @@ Every delegation is one JSON object and nothing else: it is the whole `prompt` o
 - `write`: path prefixes the agent may edit, inside its ownership row; `[]` for read-only agents. Two agents running in parallel never share a prefix.
 - `limits`: what NOT to do. `sources` (optional): allowed external sources.
 - `done_when`: verifiable checks (commands, checklist items). `budget`: maximum tool calls.
-- `findings` (fix loop only): the reviewer's finding objects copied verbatim, with `file:line`.
+- `base` (reviewers only): the git revision the change started from, usually the branch the run started on (`main`). The reviewer reads `git diff <base>` once instead of exploring.
+- `findings` (fix loop only): the reviewer's finding objects copied verbatim, with `file:line`. In a reviewer's brief it marks a scoped re-review (see orchestrator rule 7).
 - `reports` (POC record only, `workflows/poc.md`): the specialists' report objects copied verbatim, so the `tech-writer` records real results without a run file.
 
 Omit optional fields that would be empty. Paths are relative to the repository root.

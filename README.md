@@ -164,6 +164,8 @@ For selling the product, not building it: positioning, market research, copy, pa
 
 Everything starts from `gtm/positioning.md` (template in `gtm/_template-positioning.md`): who buys, the pain, the alternatives, the offer and price, the message and one starting channel. Every GTM agent reads it, so briefs stay short. In `with-approval` mode the run stops at GTM-G1 for you to approve it.
 
+**Playbooks.** `shared/gtm/` holds short checklists (copywriting, landing page, cold email, launch, pricing, paid ads, tracking), condensed from [coreyhaines31/marketingskills](https://github.com/coreyhaines31/marketingskills) (MIT, `vendor/marketingskills/LICENSE`). Each agent's prompt names the ones it reads, and it opens them only when the task needs one, so they cost nothing on other runs.
+
 Spend gate: no agent spends money or reaches customers on its own (campaigns, budgets, emails, posts, CRM writes). It writes a ready-to-apply draft and asks. You apply it, or rerun with `--allow-spend` so `ads-manager` creates the approved draft, always paused; activating it stays with you.
 
 **Connectors.** `config/mcp.yaml` lists the official MCP servers and gives each only to the agents that name it in `mcp_servers`: `ads-manager` gets Meta Ads and Google Ads, `growth-analyst` gets those plus Google Analytics, read-only. Set the variables to connect them; a server whose variables are missing is left out with a warning, and the agents still plan and draft from files.

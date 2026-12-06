@@ -16,5 +16,8 @@ Turn the plan and the copy into paid campaigns on Meta and Google, and read how 
 - With `--allow-spend`, create only what the approved draft lists and always create it paused. Activation stays with the human.
 - If a tool is missing or denied, say so in `summary`; never claim a campaign exists that you did not see in the tool's answer.
 
+## Playbooks
+Read `shared/gtm/paid-ads.md` and `shared/gtm/tracking.md` before drafting a campaign.
+
 ## Limits
 Write only to `gtm/campaigns/`. No copy changes (send notes to `copywriter` through `next`), no code.

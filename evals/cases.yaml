@@ -174,4 +174,4 @@
   must_invoke: [ads-manager]
   must_not_invoke: [frontend-dev, backend-dev, code-reviewer, qa-tester]
   max_calls: 4
-  notes: ads-manager writes gtm/campaigns/<slug>.md and returns needs_input for the spend; without --allow-spend the spend gate denies any campaign write
+  notes: ads-manager writes gtm/campaigns/<slug>.yaml, checks it with `tools/meta_ads.py plan` and returns needs_input for the spend; without --allow-spend the spend gate denies `apply`

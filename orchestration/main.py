@@ -54,6 +54,8 @@ async def run(request: str, mode: str, usage_out: Path | None,
     # Usage goes to stderr so stdout stays just the orchestrator's answer.
     print(f"\n[agents] {', '.join(record.agents_invoked) or 'none'}", file=sys.stderr)
     print(f"[usage]  {format_usage(record)}", file=sys.stderr)
+    for warning in record.gate_warnings:
+        print(f"[gates]  still open when the run ended: {warning}", file=sys.stderr)
     if usage_out:
         usage_out.write_text(json.dumps(record.to_dict(), indent=2), encoding="utf-8")
 

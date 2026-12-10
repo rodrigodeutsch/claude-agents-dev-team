@@ -40,6 +40,8 @@ Why JSON: briefs and reports are parsed by a program before a model reads them, 
 ## Run state
 
 `orchestration/run_state.py` turns every Agent call's brief and report into one row of `docs/runs/<slug>/tasks.json` (task, agent, goal, status, artifacts, findings by severity, failed checks, and whether the brief carried `findings`, i.e. a fix-loop call), and re-renders the "Agents invoked" table in `status.md` from it. It writes only when the orchestrator has created `status.md` (standard and large runs), never blocks a call, and leaves the rest of `status.md` (phase, gates, rulings, risks) to the orchestrator. `python3 tools/run_status.py <slug>` prints the compact state for resuming a run.
+
+`orchestration/gates.py` reads those rows in the Agent SDK runner (not wired in native Claude Code): a `Stop` hook keeps the run going once when an implementer's code has no later `code-reviewer` report or a reviewer's latest report has open `blocker`/`major` findings with fix cycles left, and a `PreToolUse` hook denies a third fix brief. `tools/precheck.py` findings use the same finding shape, so they go into a fix brief verbatim.
 - **By hand**: `python orchestration/protocol.py brief|report FILE` (use `-` for stdin).
 - **Tests**: `python -m unittest discover orchestration` also checks that the examples in the two prompt docs validate, so docs and schemas can't drift apart.
 

@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from call_cap import CallCap
+from gates import Gates
 from loader import (BASE, active_agents, apply_poc, apply_profile, load_orchestrator, load_poc, load_subagents,
                     model_overrides, poc_specialist, poc_writer, profile_name, with_from_env)
 from protocol import sdk_hooks
@@ -38,6 +39,9 @@ class RunRecord:
     # when the report is not valid JSON. A quality signal for comparing model profiles.
     reports: list[dict[str, Any]] = field(default_factory=list)
     agent_call_ids: dict[str, str] = field(default_factory=dict)  # tool_use id -> agent
+    # Gates still open when the run ended (orchestration/gates.py): the orchestrator stopped
+    # twice with a review missing or blocker/major findings unhandled.
+    gate_warnings: list[str] = field(default_factory=list)
 
     @property
     def unique_agents(self) -> list[str]:
@@ -170,9 +174,10 @@ def build_options(cwd: Path = BASE, mode: str = "with-approval", max_turns: int 
                   max_budget_usd: float | None = None, max_agent_calls: int | None = None,
                   profile: str | None = None, models: list[str] | None = None,
                   request: str | None = None, with_agents: list[str] | None = None,
-                  allow_spend: bool = False):
+                  allow_spend: bool = False, state: dict | None = None):
     """The only place a run's SDK options are built: always the orchestrator, with its
-    subagents, the protocol and run-state hooks and the optional limits."""
+    subagents, the protocol, run-state and gate hooks and the optional limits. `state`, if
+    given, receives the run's RunLog and Gates so the caller can read them after the run."""
     from claude_agent_sdk import AgentDefinition, ClaudeAgentOptions, HookMatcher
     from bash_policy import sdk_hook
     import spend_gate
@@ -199,7 +204,15 @@ def build_options(cwd: Path = BASE, mode: str = "with-approval", max_turns: int 
         policies["orchestrator"] = orch["bash_allow"]
     # JSON brief/report protocol (docs/protocol.md), the run-state log
     # (docs/runs/<slug>/tasks.json and the status.md table), then the optional limits.
-    hooks = {**sdk_hooks(), **RunLog(cwd).sdk_hooks()}
+    log = RunLog(cwd)
+    hooks = {**sdk_hooks(), **log.sdk_hooks()}
+    # Review gate, open findings and the fix-loop cap (orchestration/gates.py); POC mode has no reviews.
+    gates = None if mode == "poc" else Gates(log)
+    if gates:
+        for event, matchers in gates.sdk_hooks().items():
+            hooks.setdefault(event, []).extend(matchers)
+    if state is not None:
+        state.update(run_log=log, gates=gates)
     pre_tool = hooks["PreToolUse"]
     if policies:
         pre_tool.append(HookMatcher(matcher="Bash", hooks=[sdk_hook(policies)]))
@@ -264,14 +277,17 @@ async def run_request(request: str, mode: str, cwd: Path = BASE,
     poc (see workflows/poc.md); the orchestrator receives it in the prompt."""
     from claude_agent_sdk import query
 
+    state: dict = {}
     options = build_options(cwd, mode, max_turns, max_budget_usd, max_agent_calls, profile, models,
-                            request, with_agents, allow_spend)
+                            request, with_agents, allow_spend, state)
     prompt = f"Mode: {mode}\n\nRequest:\n{request}"
     record = RunRecord()
     async for message in query(prompt=prompt, options=options):
         apply_message(record, message)
         if on_message:
             on_message(message)
+    if state.get("gates"):
+        record.gate_warnings = list(state["gates"].warnings)
     return record
 
 

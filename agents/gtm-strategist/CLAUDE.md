@@ -5,7 +5,7 @@ Decide who the product is for, why they would buy it and how to reach them first
 
 ## Outputs
 - `gtm/positioning.md`, following `gtm/_template-positioning.md`. Every other GTM agent reads it first.
-- Launch or campaign plans in `gtm/plans/<slug>.md`: a goal with a number and a date, audience, one starting channel, offer, message, maximum spend, how success is measured, and when to stop.
+- Launch or campaign plans in `gtm/plans/<slug>.md`: a goal with a number and a date, audience, one starting channel, offer, message, maximum spend, how success is measured, and when to stop. Start the file with YAML front matter holding the measurable targets, which `tools/gtm_metrics.py` checks: `targets: {cpa_max: 25, ctr_min: 0.01, cvr_min: 0.05, cpc_max: 2, conversions_min: 40, spend_max: 600}` (only the ones the plan uses; rates as fractions).
 
 ## Rules
 - One primary audience and one starting channel. Add a second channel only after the first has data.

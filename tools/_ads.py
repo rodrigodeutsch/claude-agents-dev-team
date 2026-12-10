@@ -56,12 +56,18 @@ def emit_rows(rows: list[dict], out: str | None) -> None:
     if not out:
         sys.stdout.write(buf.getvalue())
         return
+    path = write_out(out, buf.getvalue())
+    print(f"{len(rows)} rows -> {path}")
+
+
+def write_out(out: str, text: str) -> Path:
+    """Write a tool's output file; only under gtm/reports/data/, the scripts' only write area."""
     path = Path(out)
     if path.is_absolute() or ".." in path.parts or path.parts[:len(OUT_DIR.parts)] != OUT_DIR.parts:
         raise SystemExit(fail(f"--out must be a file under {OUT_DIR}/", 2))
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(buf.getvalue(), encoding="utf-8")
-    print(f"{len(rows)} rows -> {path}")
+    path.write_text(text, encoding="utf-8")
+    return path
 
 
 def date(value, what: str, errors: list[str]) -> dt.date | None:

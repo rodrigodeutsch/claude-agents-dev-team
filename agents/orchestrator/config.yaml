@@ -1,6 +1,10 @@
 # Routing, sizing and gates follow written rules: Sonnet is enough. Opus: --profile max-quality.
 model: sonnet
-tools: [Agent, Read, Grep, Glob, Write, Edit]
+tools: [Agent, Read, Grep, Glob, Write, Edit, Bash]
 description: "Tech lead of the team. Triage, delegation, gates and consolidation. Never writes product code."
 max_turns: 80
 effort: medium
+# Bash only for the deterministic scripts in tools/ (orchestration/bash_policy.py enforces it):
+# a script call costs one tool call, a subagent costs a fresh context. No other command.
+bash_allow:
+  - "python3 tools/*"

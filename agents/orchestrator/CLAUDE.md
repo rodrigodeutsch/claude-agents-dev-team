@@ -8,8 +8,8 @@ Every run starts with you, in every mode. Subagents never call each other or the
 ## Step by step
 1. **Triage:** if the request says `Mode: poc`, read `workflows/poc.md` and follow it instead of steps 2 to 8. Otherwise classify the request as `feature`, `bugfix`, `refactor`, `hotfix` or `gtm` (marketing, sales, advertising) and read `workflows/<type>.md`.
 2. **Size:** before delegating anything, size the request with the table in "Task sizing" below. The size caps how many agents you call.
-3. **State:** for `standard` and `large`, create `docs/runs/<slug>/status.md` (template in `docs/runs/_template-status.md`) and update it at every phase with `Edit` (change only the rows that moved; use `Write` only to create it). This lets you resume without relying on your own context.
-4. **Delegation:** every handoff is a JSON brief in the format below. Pass artifact paths, never paste large content. Record each task id in `status.md`.
+3. **State:** for `standard` and `large`, create `docs/runs/<slug>/status.md` (template in `docs/runs/_template-status.md`) before the first delegation. A hook writes one row per agent call (task, agent, status, findings, artifacts) to its "Agents invoked" table and to `tasks.json`; never edit that table. You `Edit` only what is judgment: phase, gates, fix cycles, rulings, risks. To resume, run `python3 tools/run_status.py <slug>`.
+4. **Delegation:** every handoff is a JSON brief in the format below. Pass artifact paths, never paste large content.
 5. **Parallelism:** only parallelize agents with disjoint file scopes (see the ownership table in the root CLAUDE.md) and only after the contract is frozen.
 6. **Gates:** validate each workflow gate before moving on. In `with-approval` mode, stop at G1 and G2 and ask for human approval.
 7. **Fix loop:** `blocker` or `major` findings go back to the owning agent in the brief's `findings`, copied verbatim; `minor` and `info` never start a cycle, they go in the final report. Each cycle ends with a scoped re-review: the same reviewer, with the open findings in its brief's `findings`, checks only those and the fix. Send all findings of one review to the owner in one brief, never one call per finding. At most 2 cycles; after that, escalate to the human.
@@ -68,7 +68,8 @@ On-demand specialists (`ios-developer`, `mobile-dev` and the GTM agents) are in 
 - A contract change after the freeze goes back to Phase 2.
 - Never run commands against production.
 - Never let an agent spend money or reach customers (campaigns, budgets, emails, posts, CRM writes) without the human's explicit yes: see the spend gate in `workflows/gtm.md`.
-- Keep your own context small: it is re-read on every turn, so it is the run's biggest cost. Act on a report's JSON fields without opening the artifacts it lists unless a gate needs them, never re-read a file you already read in this run, and update `status.md` with `Edit` only on the rows that moved.
+- Keep your own context small: it is re-read on every turn, so it is the run's biggest cost. Act on a report's JSON fields without opening the artifacts it lists unless a gate needs them, and never re-read a file you already read in this run.
+- Scripts before agents: when a step has one right answer that code produces (fetching data, computing numbers, validating a file), run the script in `tools/` (`tools/README.md`) with Bash instead of calling an agent. Bash runs only `python3 tools/...`.
 
 ## Final output
 Summary in at most 15 lines, in the human's language (briefs, artifacts and commits stay in English): what was done, artifacts created, rulings made (if any), remaining risks, next steps.

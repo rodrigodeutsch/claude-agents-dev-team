@@ -6,8 +6,8 @@
 **Current phase:**
 
 ## Agents invoked
-| Task id | Agent | Goal | Status | Artifacts |
-|---|---|---|---|---|
+<!-- tasks:start (written by orchestration/run_state.py, do not edit) -->
+<!-- tasks:end -->
 
 ## Gates
 - [ ] G1 spec approved

@@ -15,14 +15,15 @@ workflows/                 feature, bugfix, refactor, hotfix, poc, gtm
 gtm/                       go-to-market artifacts (positioning template; plans, research, copy, reports)
 docs/                      specs, contracts, design, ADRs, runs (templates included)
 evals/cases.yaml           cases to test the orchestrator's triage
-orchestration/             loader, runner (Agent SDK), eval runner and exporter for Claude Code
+orchestration/             loader, runner (Agent SDK), hooks, eval runner and exporter for Claude Code
+tools/                     deterministic scripts the orchestrator runs instead of calling an agent
 ```
 
 ## Agents
 
 | Agent | Phase | Model | Writes to |
 |---|---|---|---|
-| orchestrator | all | sonnet | `docs/runs/` |
+| orchestrator | all | sonnet | `docs/runs/`; runs `tools/` scripts |
 | product-manager | discovery | sonnet | `docs/specs/` |
 | architect | solution | opus | `docs/` (contract, ADRs, tasks) |
 | ui-designer | solution | sonnet | `docs/design/` |
@@ -133,7 +134,7 @@ Each case runs in a temporary copy of the repo, in `autonomous` mode by default 
 python orchestration/export_native.py
 ```
 
-Generates `.claude/agents/<name>.md` for every subagent, with `maxTurns`, `effort` and, for agents with Bash, a PreToolUse hook. The orchestrator is the main session: copy `agents/orchestrator/CLAUDE.md` into the project's `CLAUDE.md`.
+Generates `.claude/agents/<name>.md` for every subagent, with `maxTurns`, `effort` and, for agents with Bash, a PreToolUse hook. The orchestrator is the main session: copy `agents/orchestrator/CLAUDE.md` into the project's `CLAUDE.md`, and add the hooks in [docs/protocol.md](docs/protocol.md) to `.claude/settings.json` (protocol, the orchestrator's Bash limit and the run-state log).
 
 ### Limits per agent
 
@@ -195,7 +196,7 @@ python orchestration/main.py "We don't know how to sell our invoicing app. Write
 
 ## Cost control
 
-Multi-agent runs spend far more tokens than a single agent (Anthropic reports roughly 15x more than a chat), because every subagent call starts a fresh context. The team keeps that cost in proportion to the task in four ways.
+Multi-agent runs spend far more tokens than a single agent (Anthropic reports roughly 15x more than a chat), because every subagent call starts a fresh context. The team keeps that cost in proportion to the task in five ways.
 
 **1. The orchestrator sizes every request before delegating** (`agents/orchestrator/CLAUDE.md`, "Task sizing"):
 
@@ -255,6 +256,11 @@ python orchestration/evals.py --profile economy --profile balanced --max-budget-
 ```
 
 It prints one line per profile: cases passed (`must_invoke`, `must_not_invoke`, `max_calls`), cost, and from the subagents' own JSON reports how many were not `done` and how many `checks` (tests, lint) failed. Results go to `evals/results/`.
+
+**5. Scripts before agents.** A step with one right answer that code can produce (fetching data, computing numbers, validating a file, keeping run state) is a script or a hook, not a model call:
+
+- `tools/` holds stdlib Python scripts with compact JSON or CSV output (`tools/README.md`). The orchestrator runs them with Bash, which its `bash_allow: ["python3 tools/*"]` limits to that folder; `bash_policy.py` also refuses chaining, redirects and `..`. A script call is one tool call; a subagent is a fresh context. Everything still goes through the orchestrator.
+- Run state is written by code: a `PostToolUse` hook on the Agent tool (`orchestration/run_state.py`) adds one row per call (task, agent, status, findings, artifacts) to `docs/runs/<slug>/tasks.json` and to the "Agents invoked" table in `status.md`, instead of the orchestrator spending a turn on an `Edit` after every report. The orchestrator writes only the judgment parts (phase, gates, rulings, risks) and resumes with `python3 tools/run_status.py <slug>`.
 
 **Measure it:** `evals/cases.yaml` has sizing cases (`answer-only`, `tiny-doc-edit`, `small-change`) that fail when the orchestrator calls more agents than `max_calls`, and POC cases (`poc: true`) that check the orchestrator routed the idea to the right specialist and closed with the `tech-writer` record (`must_invoke`), and compare their cost with the full flow.
 

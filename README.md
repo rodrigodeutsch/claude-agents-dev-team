@@ -158,7 +158,7 @@ For selling the product, not building it: positioning, market research, copy, pa
 | Request | Agents |
 |---|---|
 | Copy, when `gtm/positioning.md` exists | `copywriter` |
-| Results or a report | the orchestrator fetches the numbers with `tools/`, then `growth-analyst` |
+| Results or a report | the orchestrator fetches the numbers and computes the metrics with `tools/`; `growth-analyst` only when you ask what to change |
 | Positioning, "how do I sell X" | `market-researcher` if needed, then `gtm-strategist` |
 | Launch or campaign plan | `market-researcher` if needed, `gtm-strategist`, `copywriter`, `ads-manager` (draft) |
 | Apply an approved draft (`--allow-spend`) | none: the orchestrator runs the platform's `apply` script, which creates it paused |
@@ -178,6 +178,8 @@ Spend gate: no agent spends money or reaches customers on its own (campaigns, bu
 | `tools/ga4.py` | `campaigns` (sessions and key events per campaign), `report` | none | `GA4_PROPERTY_ID`, Google auth |
 
 Google auth is `GOOGLE_ACCESS_TOKEN`, or `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` and `GOOGLE_OAUTH_REFRESH_TOKEN` (`tools/_google.py`). API versions default to recent ones and can be pinned with `META_API_VERSION` and `GOOGLE_ADS_API_VERSION`. `ads-manager` writes the draft as YAML (`gtm/campaigns/<slug>.yaml`, format in each script's docstring) and checks it with `plan`, which validates budgets against `max_total_spend`, dates, character limits and UTM tags. Unlike the official Google Ads MCP, the API can create campaigns.
+
+**Results are computed, not estimated.** `tools/gtm_metrics.py` reads the `insights` CSVs and the targets in the plan's front matter (`targets: {cpa_max: 25, ctr_min: 0.01, ...}`, written by `gtm-strategist`) and prints the table: CTR, CPC, conversion rate and cost per conversion per campaign, a "not yet" flag below 100 clicks or 20 conversions, each target met or missed, and platform conversions against GA4 key events. A request for the numbers is answered with that table and no agent call; `growth-analyst` (Haiku, no API access) is called only to recommend what to keep, change or stop, and copies the table as it is.
 
 The gate is code, not a prompt, and has two locks. `orchestration/spend_gate.py` reads `config/tools.yaml`: a script's subcommand that is not listed under `reads` is a write, allowed only for the orchestrator in a run started with `--allow-spend`; unknown subcommands are denied. The scripts also refuse to write unless `TEAM_ALLOW_SPEND=1`, which the runner sets only with `--allow-spend`. Subagents' Bash `bash_allow` lists only read subcommands. In native Claude Code the gate runs as a command hook (see [docs/protocol.md](docs/protocol.md)), and writes need `TEAM_ALLOW_SPEND=1`. One limit: implementers have unrestricted Bash, and the gate catches the scripts, not hand-written API calls, so keep ad credentials out of the environment of development runs. Copy is written in the target market's language; everything else stays in English.
 

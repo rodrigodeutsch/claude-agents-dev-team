@@ -26,4 +26,5 @@ that code can produce, it belongs here, not in an agent's prompt.
 | `meta_ads.py` | Meta Marketing API: `insights`, `campaigns`, `plan` a draft; `apply` it paused (spend gate) |
 | `google_ads.py` | Google Ads API: `insights`, `campaigns`, `search` (GAQL), `plan` a draft; `apply` it paused (spend gate) |
 | `ga4.py` | GA4 Data API: `campaigns`, `report` (read-only) |
+| `gtm_metrics.py CSV... [--plan]` | CTR, CPC, CVR, CPA per campaign and source, significance flags, plan targets met or missed, platform vs GA4 conversions |
 | `run_status.py SLUG` | Compact state of a run from `docs/runs/<slug>/tasks.json`: status per task, open blocker/major findings, fix cycles |

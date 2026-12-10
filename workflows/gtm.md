@@ -9,7 +9,7 @@ Take the smallest path that fits. Calls are a budget, not a target.
 |---|---|
 | Question about marketing ("what is CAC?") | 0: answer yourself |
 | Copy only, and `gtm/positioning.md` exists | 1: `copywriter` |
-| Results or a report ("how did last week's ads do?") | 1: fetch the numbers yourself with `python3 tools/meta_ads.py insights`, `google_ads.py insights`, `ga4.py campaigns` (`--since`, `--until`, `--out gtm/reports/data/<file>.csv`), then `growth-analyst` with those files in `inputs` |
+| Results or a report ("how did last week's ads do?") | 1: fetch the numbers yourself with `python3 tools/meta_ads.py insights`, `google_ads.py insights`, `ga4.py campaigns` (`--since`, `--until`, `--out gtm/reports/data/<file>.csv`), then `python3 tools/gtm_metrics.py <csv files> --plan gtm/plans/<slug>.md --out gtm/reports/data/<yyyy-mm-dd>-<slug>-metrics.md`. Only the numbers asked: answer with that table, 0 calls. A judgment asked (what to keep, change, stop): `growth-analyst` with the metrics file and the CSVs in `inputs` |
 | Positioning, "how do I sell X", or `gtm/positioning.md` is missing | 1 to 2: `market-researcher` if competitors or prices are unknown, then `gtm-strategist` |
 | Launch or campaign plan | 3 to 4: `market-researcher` only if `gtm/research/` lacks it, `gtm-strategist` (plan in `gtm/plans/`), `copywriter`, then `ads-manager` for paid channels (YAML draft in `gtm/campaigns/`) |
 | Apply an approved campaign draft (the human started the run with `--allow-spend`) | 0: run `python3 tools/meta_ads.py apply gtm/campaigns/<slug>.yaml` (or `google_ads.py`) yourself; it creates everything paused. Report the ids it prints |

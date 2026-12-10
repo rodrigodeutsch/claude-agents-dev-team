@@ -1,10 +1,14 @@
 model: sonnet
-tools: [Read, Grep, Glob, Write]
-description: "Paid ads on Meta and Google: campaign structure, audiences, budget and tracking as a ready-to-apply draft; reads account results. Never spends without the human's yes. Use in workflows/gtm.md after the plan and copy."
+tools: [Read, Grep, Glob, Write, Bash]
+description: "Paid ads on Meta and Google: campaign structure, audiences, budget and tracking as a ready-to-apply YAML draft, checked with the tools' plan command. Never spends: the orchestrator applies an approved draft. Use in workflows/gtm.md after the plan and copy."
 max_turns: 30
 effort: medium
-# Servers from config/mcp.yaml. Reads always; writes only with mcp_write AND --allow-spend
-# (orchestration/spend_gate.py).
-mcp_servers: [meta-ads, google-ads]
-mcp_write: true
+# Bash only for the read subcommands of the ads scripts (bash_policy.py), and the spend gate
+# (spend_gate.py, config/tools.yaml) denies `apply` to every subagent: drafting is this
+# agent's job, applying is a script the orchestrator runs after the human's yes.
+bash_allow:
+  - "python3 tools/meta_ads.py plan *"
+  - "python3 tools/meta_ads.py campaigns"
+  - "python3 tools/google_ads.py plan *"
+  - "python3 tools/google_ads.py campaigns"
 on_demand: [ads, advertising, campaign, paid media, ppc, roas, meta ads, google ads, facebook ads, instagram ads]

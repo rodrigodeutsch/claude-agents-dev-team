@@ -6,8 +6,8 @@ you want that behavior.
 
 The root CLAUDE.md is already loaded by Claude Code, so it is not repeated here.
 
-Agents with Bash get a PreToolUse command hook that runs
-orchestration/bash_policy.py, so that file and pyyaml must be present wherever
+Agents with Bash get PreToolUse command hooks that run orchestration/bash_policy.py
+and orchestration/spend_gate.py, so those files and pyyaml must be present wherever
 the exported agents are used. Frontmatter hooks in a project's .claude/agents/
 run only once the folder is trusted.
 
@@ -18,7 +18,6 @@ The main session's model is yours to pick in Claude Code (/model sonnet).
 import argparse
 
 import yaml
-from mcp_config import load_mcp
 from loader import BASE, AGENTS_DIR, apply_profile, load_agent, model_overrides, profile_name
 
 OUT = BASE / ".claude" / "agents"
@@ -37,16 +36,11 @@ def frontmatter(a: dict) -> dict:
         fm["effort"] = a["effort"]
     hooks = []
     if "Bash" in a["tools"]:
-        command = f'python3 "$CLAUDE_PROJECT_DIR/orchestration/bash_policy.py" {a["name"]}'
-        hooks.append({"matcher": "Bash", "hooks": [{"type": "command", "command": command}]})
-    if a.get("mcp_servers"):
-        # ${VAR}s stay unexpanded: no secrets in the exported files. Spend gate as a hook;
-        # writes need TEAM_ALLOW_SPEND=1 in the environment of that session.
-        servers = load_mcp()
-        fm["tools"] += "".join(f", mcp__{n}__*" for n in a["mcp_servers"])
-        fm["mcpServers"] = [{n: servers[n]["config"]} for n in a["mcp_servers"]]
-        command = f'python3 "$CLAUDE_PROJECT_DIR/orchestration/spend_gate.py" {a["name"]}'
-        hooks.append({"matcher": "mcp__.*", "hooks": [{"type": "command", "command": command}]})
+        policy = f'python3 "$CLAUDE_PROJECT_DIR/orchestration/bash_policy.py" {a["name"]}'
+        # Spend gate: a subagent may run only the read subcommands of the tools/ scripts.
+        gate = f'python3 "$CLAUDE_PROJECT_DIR/orchestration/spend_gate.py" {a["name"]}'
+        hooks.append({"matcher": "Bash", "hooks": [{"type": "command", "command": policy},
+                                                   {"type": "command", "command": gate}]})
     if hooks:
         fm["hooks"] = {"PreToolUse": hooks}
     return fm

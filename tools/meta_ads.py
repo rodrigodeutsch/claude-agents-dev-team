@@ -79,7 +79,7 @@ def paged(path: str, params: dict) -> list[dict]:
 def insights_rows(data: list[dict], conversion: str | None) -> list[dict]:
     rows = []
     for d in data:
-        conv = ""
+        conv: float | str = ""
         if conversion:
             conv = sum(float(a.get("value", 0)) for a in d.get("actions", []) if a.get("action_type") == conversion)
         rows.append({"source": "meta", "date_start": d.get("date_start"), "date_stop": d.get("date_stop"),
@@ -155,7 +155,8 @@ def validate(draft: dict) -> dict:
 
 def apply(plan: dict) -> dict:
     """Create the plan, all PAUSED. On an error, report what was already created."""
-    acc, created = account(), {"campaign": None, "ad_sets": [], "creatives": [], "ads": []}
+    acc = account()
+    created: dict = {"campaign": None, "ad_sets": [], "creatives": [], "ads": []}
     try:
         created["campaign"] = post(f"{acc}/campaigns", plan["campaign"])["id"]
         for s in plan["ad_sets"]:

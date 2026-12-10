@@ -27,4 +27,6 @@ that code can produce, it belongs here, not in an agent's prompt.
 | `google_ads.py` | Google Ads API: `insights`, `campaigns`, `search` (GAQL), `plan` a draft; `apply` it paused (spend gate) |
 | `ga4.py` | GA4 Data API: `campaigns`, `report` (read-only) |
 | `gtm_metrics.py CSV... [--plan]` | CTR, CPC, CVR, CPA per campaign and source, significance flags, plan targets met or missed, platform vs GA4 conversions |
+| `precheck.py --base REF [--run SLUG]` | Linters, type checks, secret and dependency scans from `config/precheck.yaml` on the changed files, findings in the report shape |
+| `dod_check.py --base REF [--run SLUG]` | The checkable items of `shared/definition-of-done.md`: tests, docs and CHANGELOG changed with the code, open findings, failed checks, precheck |
 | `run_status.py SLUG` | Compact state of a run from `docs/runs/<slug>/tasks.json`: status per task, open blocker/major findings, fix cycles |

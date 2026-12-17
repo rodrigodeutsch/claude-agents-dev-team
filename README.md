@@ -9,7 +9,8 @@ CLAUDE.md                  shared rules (stack, conventions, file ownership)
 agents/<name>/CLAUDE.md    agent prompt
 agents/<name>/config.yaml  model, tools, description, limits
 config/models.yaml         model profiles: economy, balanced (default), max-quality
-config/mcp.yaml            MCP servers (ads, analytics) and which of their tools are reads
+config/tools.yaml          tools/ scripts that call outside services (ads, analytics) and which subcommands only read
+config/precheck.yaml       linters, type checks and scans run on the changed files before the reviewers
 shared/                    delegation format, output format, definition of done, POC rules and record
 workflows/                 feature, bugfix, refactor, hotfix, poc, gtm
 gtm/                       go-to-market artifacts (positioning template; plans, research, copy, reports)
@@ -158,26 +159,30 @@ For selling the product, not building it: positioning, market research, copy, pa
 | Request | Agents |
 |---|---|
 | Copy, when `gtm/positioning.md` exists | `copywriter` |
-| Results or a report | `growth-analyst` |
+| Results or a report | the orchestrator fetches the numbers and computes the metrics with `tools/`; `growth-analyst` only when you ask what to change |
 | Positioning, "how do I sell X" | `market-researcher` if needed, then `gtm-strategist` |
 | Launch or campaign plan | `market-researcher` if needed, `gtm-strategist`, `copywriter`, `ads-manager` (draft) |
-| Apply an approved draft (`--allow-spend`) | `ads-manager`, creates it paused |
+| Apply an approved draft (`--allow-spend`) | none: the orchestrator runs the platform's `apply` script, which creates it paused |
 
 Everything starts from `gtm/positioning.md` (template in `gtm/_template-positioning.md`): who buys, the pain, the alternatives, the offer and price, the message and one starting channel. Every GTM agent reads it, so briefs stay short. In `with-approval` mode the run stops at GTM-G1 for you to approve it.
 
 **Playbooks.** `shared/gtm/` holds short checklists (copywriting, landing page, cold email, launch, pricing, paid ads, tracking), condensed from [coreyhaines31/marketingskills](https://github.com/coreyhaines31/marketingskills) (MIT, `vendor/marketingskills/LICENSE`). Each agent's prompt names the ones it reads, and it opens them only when the task needs one, so they cost nothing on other runs.
 
-Spend gate: no agent spends money or reaches customers on its own (campaigns, budgets, emails, posts, CRM writes). It writes a ready-to-apply draft and asks. You apply it, or rerun with `--allow-spend` so `ads-manager` creates the approved draft, always paused; activating it stays with you.
+Spend gate: no agent spends money or reaches customers on its own (campaigns, budgets, emails, posts, CRM writes). It writes a ready-to-apply draft and asks. You apply it, or rerun with `--allow-spend` so the orchestrator applies the approved draft with a script, always paused; activating it stays with you.
 
-**Connectors.** `config/mcp.yaml` lists the official MCP servers and gives each only to the agents that name it in `mcp_servers`: `ads-manager` gets Meta Ads and Google Ads, `growth-analyst` gets those plus Google Analytics, read-only. Set the variables to connect them; a server whose variables are missing is left out with a warning, and the agents still plan and draft from files.
+**Ad platforms and analytics are scripts, not MCP servers.** A deterministic API call does not need a model, and an MCP server puts its tool schemas and raw JSON answers into the agent's context on every turn. The scripts in `tools/` use only the Python standard library, print compact JSON or one shared CSV shape, and keep the gate simple:
 
-| Server | Variables | What the agents can do |
-|---|---|---|
-| `meta-ads` (official, `mcp.facebook.com/ads`) | `META_ADS_ACCESS_TOKEN` | read reports; create and edit campaigns only with `--allow-spend` |
-| `google-ads` (official, `googleads/google-ads-mcp`, needs `pipx`) | `GOOGLE_APPLICATION_CREDENTIALS`, `GOOGLE_PROJECT_ID` | read with GAQL; the server itself cannot create campaigns or change budgets |
-| `ga4` (official, `analytics-mcp`, needs `pipx`) | same as `google-ads` | read reports |
+| Script | Reads | Write (orchestrator only, with `--allow-spend`) | Variables |
+|---|---|---|---|
+| `tools/meta_ads.py` | `insights`, `campaigns`, `plan` (checks a draft offline) | `apply`: campaign, ad sets, creatives and ads, all paused | `META_ACCESS_TOKEN`, `META_AD_ACCOUNT_ID` |
+| `tools/google_ads.py` | `insights`, `campaigns`, `search` (any GAQL read), `plan` | `apply`: Search campaign, budget, ad groups, keywords, responsive search ads, paused | `GOOGLE_ADS_DEVELOPER_TOKEN`, `GOOGLE_ADS_CUSTOMER_ID`, Google auth |
+| `tools/ga4.py` | `campaigns` (sessions and key events per campaign), `report` | none | `GA4_PROPERTY_ID`, Google auth |
 
-The gate is code, not a prompt: `orchestration/spend_gate.py` allows a tool only when it matches the server's `read_tools`, or when the agent has `mcp_write: true` (only `ads-manager`) and the run has `--allow-spend`. New or unknown tool names are denied, so add a read pattern when a real read is refused. In native Claude Code the exported agents carry the servers (with `${VAR}` unexpanded) and the gate as a hook; writes there need `TEAM_ALLOW_SPEND=1`. Copy is written in the target market's language; everything else stays in English.
+Google auth is `GOOGLE_ACCESS_TOKEN`, or `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` and `GOOGLE_OAUTH_REFRESH_TOKEN` (`tools/_google.py`). API versions default to recent ones and can be pinned with `META_API_VERSION` and `GOOGLE_ADS_API_VERSION`. `ads-manager` writes the draft as YAML (`gtm/campaigns/<slug>.yaml`, format in each script's docstring) and checks it with `plan`, which validates budgets against `max_total_spend`, dates, character limits and UTM tags. Unlike the official Google Ads MCP, the API can create campaigns.
+
+**Results are computed, not estimated.** `tools/gtm_metrics.py` reads the `insights` CSVs and the targets in the plan's front matter (`targets: {cpa_max: 25, ctr_min: 0.01, ...}`, written by `gtm-strategist`) and prints the table: CTR, CPC, conversion rate and cost per conversion per campaign, a "not yet" flag below 100 clicks or 20 conversions, each target met or missed, and platform conversions against GA4 key events. A request for the numbers is answered with that table and no agent call; `growth-analyst` (Haiku, no API access) is called only to recommend what to keep, change or stop, and copies the table as it is.
+
+The gate is code, not a prompt, and has two locks. `orchestration/spend_gate.py` reads `config/tools.yaml`: a script's subcommand that is not listed under `reads` is a write, allowed only for the orchestrator in a run started with `--allow-spend`; unknown subcommands are denied. The scripts also refuse to write unless `TEAM_ALLOW_SPEND=1`, which the runner sets only with `--allow-spend`. Subagents' Bash `bash_allow` lists only read subcommands. In native Claude Code the gate runs as a command hook (see [docs/protocol.md](docs/protocol.md)), and writes need `TEAM_ALLOW_SPEND=1`. One limit: implementers have unrestricted Bash, and the gate catches the scripts, not hand-written API calls, so keep ad credentials out of the environment of development runs. Copy is written in the target market's language; everything else stays in English.
 
 ```
 python orchestration/main.py "We don't know how to sell our invoicing app. Write the positioning and plan a first campaign"
@@ -191,7 +196,7 @@ python orchestration/main.py "We don't know how to sell our invoicing app. Write
 - **Effort scaling:** every request is sized first (see [Cost control](#cost-control)); only a large feature uses the whole flow.
 - **Human gates** at G1 (spec) and G2 (contract and design) in `with-approval` mode.
 - **Independent review:** reviewers are read-only, read one `git diff <base>` (from the brief's `base`) and do not implement fixes.
-- **Bounded fix loop:** only `blocker`/`major` findings start a cycle, all in one brief to the owner; each cycle ends with a scoped re-review; after 2 cycles the human decides.
+- **Bounded fix loop:** only `blocker`/`major` findings start a cycle, all in one brief to the owner; each cycle ends with a scoped re-review; after 2 cycles the human decides. A hook enforces the cap and the review gate.
 - **Operational safety:** no agent runs commands against production.
 
 ## Cost control
@@ -261,6 +266,8 @@ It prints one line per profile: cases passed (`must_invoke`, `must_not_invoke`, 
 
 - `tools/` holds stdlib Python scripts with compact JSON or CSV output (`tools/README.md`). The orchestrator runs them with Bash, which its `bash_allow: ["python3 tools/*"]` limits to that folder; `bash_policy.py` also refuses chaining, redirects and `..`. A script call is one tool call; a subagent is a fresh context. Everything still goes through the orchestrator.
 - Run state is written by code: a `PostToolUse` hook on the Agent tool (`orchestration/run_state.py`) adds one row per call (task, agent, status, findings, artifacts) to `docs/runs/<slug>/tasks.json` and to the "Agents invoked" table in `status.md`, instead of the orchestrator spending a turn on an `Edit` after every report. The orchestrator writes only the judgment parts (phase, gates, rulings, risks) and resumes with `python3 tools/run_status.py <slug>`.
+- Mechanical checks run before the reviewers: `tools/precheck.py` runs the linters, type checks, secret and dependency scans in `config/precheck.yaml` on the changed files (skipping tools that are not installed) and returns findings in the report shape. Lint and type errors go back to the owner without a reviewer call, and the reviewers get `precheck.json` in their `inputs` and skip what it covers. Add your test command there.
+- Gates are code too (`orchestration/gates.py`): the run cannot end while an implementer's code has no `code-reviewer` report after it, or while a reviewer's latest report has `blocker`/`major` findings and fix cycles remain; a third fix brief is denied. A stop is blocked once with the reason; if the orchestrator stops anyway, `main.py` prints the open gate. At closing, `tools/dod_check.py` answers the checkable items of the definition of done (tests, docs and CHANGELOG changed with the code, open findings, failed checks, precheck).
 
 **Measure it:** `evals/cases.yaml` has sizing cases (`answer-only`, `tiny-doc-edit`, `small-change`) that fail when the orchestrator calls more agents than `max_calls`, and POC cases (`poc: true`) that check the orchestrator routed the idea to the right specialist and closed with the `tech-writer` record (`must_invoke`), and compare their cost with the full flow.
 
@@ -280,6 +287,6 @@ python orchestration/export_folder_mode.py --out build/folder-mode [--profile ec
 
 Try it on a throwaway copy of your project that has `orchestration/` and `agents/`: copy the generated `CLAUDE.md` and `.claude/` over it (this replaces its `CLAUDE.md`).
 
-Not covered yet: per-role write scopes are not enforced, MCP servers and the spend gate are not set up (the GTM roles work from files only), there is no `Stop` hook (add your test command), model and effort of converted roles follow the main session, and `evals.py` only measures the multi-agent mode.
+Not covered yet: per-role write scopes are not enforced, the spend gate and the ads scripts' Bash limits are not set up (the GTM roles work from files only), there is no `Stop` hook (add your test command), model and effort of converted roles follow the main session, and `evals.py` only measures the multi-agent mode.
 
 Includes `grill-me`, `grilling`, `writing-for-agents`, `tdd` and `retro` from [mattpocock/skills](https://github.com/mattpocock/skills) (MIT, see `vendor/mattpocock-skills/LICENSE`). `tdd` also mentions the `codebase-design` and `code-review` skills, which are not included.

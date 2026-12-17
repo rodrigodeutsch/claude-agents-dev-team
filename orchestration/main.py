@@ -8,7 +8,7 @@ Usage:
   python orchestration/main.py "Fix the Save button" --profile economy   # config/models.yaml
   python orchestration/main.py "Add Google login" --model architect=sonnet --model orchestrator=opus
   python orchestration/main.py "Fix the login crash" --with ios-developer   # force an on-demand agent
-  python orchestration/main.py "Create the campaign in gtm/campaigns/launch.md" --allow-spend
+  python orchestration/main.py "Apply the approved draft gtm/campaigns/launch.yaml" --allow-spend
   python orchestration/main.py --dry-run     # only validates and lists the agents
   python orchestration/main.py --dry-run --profile max-quality   # models a profile would use
 """
@@ -28,8 +28,6 @@ def describe(name: str, a: dict) -> str:
     )
     if a["bash_allow"]:
         line += f"\n{'':<18} bash_allow={a['bash_allow']}"
-    if a.get("mcp_servers"):
-        line += f"\n{'':<18} mcp_servers={a['mcp_servers']} mcp_write={a['mcp_write']}"
     return line
 
 
@@ -56,6 +54,8 @@ async def run(request: str, mode: str, usage_out: Path | None,
     # Usage goes to stderr so stdout stays just the orchestrator's answer.
     print(f"\n[agents] {', '.join(record.agents_invoked) or 'none'}", file=sys.stderr)
     print(f"[usage]  {format_usage(record)}", file=sys.stderr)
+    for warning in record.gate_warnings:
+        print(f"[gates]  still open when the run ended: {warning}", file=sys.stderr)
     if usage_out:
         usage_out.write_text(json.dumps(record.to_dict(), indent=2), encoding="utf-8")
 
@@ -82,8 +82,9 @@ def main():
                    help="load an on-demand specialist (on_demand in its config.yaml) even if the "
                         "request does not mention its keywords (repeatable; also TEAM_WITH=a,b)")
     p.add_argument("--allow-spend", action="store_true",
-                   help="your explicit yes for this run: agents with mcp_write may call MCP tools "
-                        "that spend money or reach customers (config/mcp.yaml); default: reads only")
+                   help="your explicit yes for this run: the orchestrator may run the tools/ "
+                        "subcommands that spend money or reach customers (config/tools.yaml), "
+                        "such as applying an approved ads draft, always paused; default: reads only")
     args = p.parse_args()
 
     if args.dry_run:

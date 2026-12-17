@@ -1,0 +1,23 @@
+# Deterministic checks the orchestrator runs once after the implementers and before the
+# reviewers (agents/orchestrator/CLAUDE.md, rule 7):
+#   python3 tools/precheck.py --base main --run <slug>
+# Their findings go to the owner like a reviewer's; reviewers get the result in `inputs`
+# and do not run these tools again or repeat their findings.
+#
+# A check runs when its command is installed and a changed file matches `when` (fnmatch on
+# the path). In `cmd`, "{files}" becomes the matching changed files. With `per_file: true`
+# the command runs once per matching file, with "{file}" and "{dir}" (its folder); add
+# `cwd: "{dir}"` to run it from that folder (then "{file}" is still relative to the root). Severity follows the fix-loop rules: blocker and major start a cycle,
+# minor and info only go in the final report. Add your stack's test command here.
+
+checks:
+  - {name: ruff, category: lint, severity: minor, when: ["*.py"], cmd: [ruff, check, --no-fix, --output-format, concise, "{files}"]}
+  - {name: mypy, category: types, severity: major, when: ["*.py"], cmd: [mypy, "{files}"]}
+  - {name: eslint, category: lint, severity: minor, when: ["*.js", "*.jsx", "*.ts", "*.tsx"], cmd: [npx, --no-install, eslint, "{files}"]}
+  - {name: tsc, category: types, severity: major, when: ["*.ts", "*.tsx"], cmd: [npx, --no-install, tsc, --noEmit]}
+  - {name: gitleaks, category: secrets, severity: blocker, when: ["*"], per_file: true, cmd: [gitleaks, dir, --no-banner, --redact, "{file}"]}
+  # semgrep's "auto" config downloads rules from the registry; pin a local ruleset offline.
+  - {name: semgrep, category: security, severity: major, when: ["*.py", "*.js", "*.ts", "*.tsx", "*.go", "*.java", "*.rb"], cmd: [semgrep, scan, --error, --quiet, --config, auto, "{files}"]}
+  - {name: pip-audit, category: dependencies, severity: major, when: ["requirements*.txt", "*/requirements*.txt"], per_file: true, cmd: [pip-audit, -r, "{file}"]}
+  - {name: npm-audit, category: dependencies, severity: major, when: ["package-lock.json", "*/package-lock.json"], per_file: true, cwd: "{dir}", cmd: [npm, audit, --audit-level=high]}
+  # - {name: tests, category: tests, severity: blocker, when: ["apps/api/*"], cmd: [pytest, -q, apps/api]}

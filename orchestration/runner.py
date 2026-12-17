@@ -10,9 +10,9 @@ from pathlib import Path
 from typing import Any, Callable
 
 from call_cap import CallCap
+from gates import Gates
 from loader import (BASE, active_agents, apply_poc, apply_profile, load_orchestrator, load_poc, load_subagents,
                     model_overrides, poc_specialist, poc_writer, profile_name, with_from_env)
-from mcp_config import load_mcp, resolve
 from protocol import sdk_hooks
 from run_state import RunLog
 
@@ -39,6 +39,9 @@ class RunRecord:
     # when the report is not valid JSON. A quality signal for comparing model profiles.
     reports: list[dict[str, Any]] = field(default_factory=list)
     agent_call_ids: dict[str, str] = field(default_factory=dict)  # tool_use id -> agent
+    # Gates still open when the run ended (orchestration/gates.py): the orchestrator stopped
+    # twice with a review missing or blocker/major findings unhandled.
+    gate_warnings: list[str] = field(default_factory=list)
 
     @property
     def unique_agents(self) -> list[str]:
@@ -125,8 +128,8 @@ def run_settings(mode: str, max_turns: int | None = None, max_budget_usd: float 
     writer, caps the specialist calls and reserves one call for the writer, and last the per-agent overrides (TEAM_MODEL_<AGENT> env vars, `models` as AGENT=MODEL).
     On-demand specialists (`on_demand` in config.yaml) join only when the request needs
     them or `with_agents`/TEAM_WITH names them (loader.active_agents). `allow_spend` is the
-    human's --allow-spend: only then may agents with `mcp_write` call MCP write tools
-    (orchestration/spend_gate.py).
+    human's --allow-spend: only then may the orchestrator run the tools/ subcommands that
+    spend money or reach customers (config/tools.yaml, orchestration/spend_gate.py).
     """
     if mode not in MODES:
         raise ValueError(f"mode must be one of {MODES}")
@@ -171,9 +174,10 @@ def build_options(cwd: Path = BASE, mode: str = "with-approval", max_turns: int 
                   max_budget_usd: float | None = None, max_agent_calls: int | None = None,
                   profile: str | None = None, models: list[str] | None = None,
                   request: str | None = None, with_agents: list[str] | None = None,
-                  allow_spend: bool = False):
+                  allow_spend: bool = False, state: dict | None = None):
     """The only place a run's SDK options are built: always the orchestrator, with its
-    subagents, the protocol and run-state hooks and the optional limits."""
+    subagents, the protocol, run-state and gate hooks and the optional limits. `state`, if
+    given, receives the run's RunLog and Gates so the caller can read them after the run."""
     from claude_agent_sdk import AgentDefinition, ClaudeAgentOptions, HookMatcher
     from bash_policy import sdk_hook
     import spend_gate
@@ -181,15 +185,13 @@ def build_options(cwd: Path = BASE, mode: str = "with-approval", max_turns: int 
     s = run_settings(mode, max_turns, max_budget_usd, max_agent_calls, profile, models,
                      request, with_agents, allow_spend)
     orch, subagents = s["orchestrator"], s["subagents"]
-    mcp = agent_mcp(subagents)
     agents = {
         name: AgentDefinition(
             description=a["description"],
             prompt=a["prompt"],
-            tools=a["tools"] + [f"mcp__{n}__*" for n in mcp[name]],
+            tools=a["tools"],
             model=a["model"],
-            **optional(maxTurns=a["max_turns"], effort=a["effort"],
-                       mcpServers=[{n: c} for n, c in mcp[name].items()] or None),
+            **optional(maxTurns=a["max_turns"], effort=a["effort"]),
         )
         for name, a in subagents.items()
     }
@@ -202,15 +204,22 @@ def build_options(cwd: Path = BASE, mode: str = "with-approval", max_turns: int 
         policies["orchestrator"] = orch["bash_allow"]
     # JSON brief/report protocol (docs/protocol.md), the run-state log
     # (docs/runs/<slug>/tasks.json and the status.md table), then the optional limits.
-    hooks = {**sdk_hooks(), **RunLog(cwd).sdk_hooks()}
+    log = RunLog(cwd)
+    hooks = {**sdk_hooks(), **log.sdk_hooks()}
+    # Review gate, open findings and the fix-loop cap (orchestration/gates.py); POC mode has no reviews.
+    gates = None if mode == "poc" else Gates(log)
+    if gates:
+        for event, matchers in gates.sdk_hooks().items():
+            hooks.setdefault(event, []).extend(matchers)
+    if state is not None:
+        state.update(run_log=log, gates=gates)
     pre_tool = hooks["PreToolUse"]
     if policies:
         pre_tool.append(HookMatcher(matcher="Bash", hooks=[sdk_hook(policies)]))
-    # MCP tools that spend money or reach customers (config/mcp.yaml, spend_gate.py).
-    servers = load_mcp()
-    if servers:
-        gate = {n: {"servers": a["mcp_servers"] or [], "write": a["mcp_write"]} for n, a in subagents.items()}
-        pre_tool.append(HookMatcher(matcher="mcp__.*", hooks=[spend_gate.sdk_hook(gate, servers, s["allow_spend"])]))
+    # tools/ subcommands that spend money or reach customers (config/tools.yaml, spend_gate.py).
+    tools = spend_gate.load_tools()
+    if tools:
+        pre_tool.append(HookMatcher(matcher="Bash", hooks=[spend_gate.sdk_hook(tools, s["allow_spend"])]))
     if s["max_agent_calls"] is not None:
         pre_tool.append(HookMatcher(matcher="Agent|Task", hooks=[CallCap(s["max_agent_calls"], s["reserved_calls"]).sdk_hook()]))
     return ClaudeAgentOptions(
@@ -225,20 +234,9 @@ def build_options(cwd: Path = BASE, mode: str = "with-approval", max_turns: int 
             effort=orch["effort"],
         ),
         hooks=hooks,
+        # The scripts check it too: the second lock of the spend gate. "0" overrides a stale export.
+        env={"TEAM_ALLOW_SPEND": "1" if s["allow_spend"] else "0"},
     )
-
-
-def agent_mcp(subagents: dict[str, dict], env: dict | None = None) -> dict[str, dict]:
-    """{agent: {server: expanded config}}. A server whose ${VAR}s are unset is left out with
-    a warning on stderr, so a run without ad accounts still plans and drafts."""
-    import sys
-    out = {}
-    for name, a in subagents.items():
-        ready, missing = resolve(a.get("mcp_servers") or [], env)
-        for server, unset in missing.items():
-            print(f"[mcp] {name}: {server} left out, set {', '.join(unset)}", file=sys.stderr)
-        out[name] = ready
-    return out
 
 
 def apply_message(record: RunRecord, message: Any) -> None:
@@ -279,14 +277,17 @@ async def run_request(request: str, mode: str, cwd: Path = BASE,
     poc (see workflows/poc.md); the orchestrator receives it in the prompt."""
     from claude_agent_sdk import query
 
+    state: dict = {}
     options = build_options(cwd, mode, max_turns, max_budget_usd, max_agent_calls, profile, models,
-                            request, with_agents, allow_spend)
+                            request, with_agents, allow_spend, state)
     prompt = f"Mode: {mode}\n\nRequest:\n{request}"
     record = RunRecord()
     async for message in query(prompt=prompt, options=options):
         apply_message(record, message)
         if on_message:
             on_message(message)
+    if state.get("gates"):
+        record.gate_warnings = list(state["gates"].warnings)
     return record
 
 

@@ -12,8 +12,9 @@ Every run starts with you, in every mode. Subagents never call each other or the
 4. **Delegation:** every handoff is a JSON brief in the format below. Pass artifact paths, never paste large content.
 5. **Parallelism:** only parallelize agents with disjoint file scopes (see the ownership table in the root CLAUDE.md) and only after the contract is frozen.
 6. **Gates:** validate each workflow gate before moving on. In `with-approval` mode, stop at G1 and G2 and ask for human approval.
-7. **Fix loop:** `blocker` or `major` findings go back to the owning agent in the brief's `findings`, copied verbatim; `minor` and `info` never start a cycle, they go in the final report. Each cycle ends with a scoped re-review: the same reviewer, with the open findings in its brief's `findings`, checks only those and the fix. Send all findings of one review to the owner in one brief, never one call per finding. At most 2 cycles; after that, escalate to the human.
-8. **Closing:** check `shared/definition-of-done.md` and deliver the final report.
+7. **Precheck, then review:** when implementers have changed code, run `python3 tools/precheck.py --base <base> --run <slug>` once before calling any reviewer. Its `blocker`/`major` findings go to the owner like a reviewer's (one fix cycle); then pass `docs/runs/<slug>/precheck.json` in each reviewer's `inputs`.
+   **Fix loop:** `blocker` or `major` findings go back to the owning agent in the brief's `findings`, copied verbatim; `minor` and `info` never start a cycle, they go in the final report. Each cycle ends with a scoped re-review: the same reviewer, with the open findings in its brief's `findings`, checks only those and the fix. Send all findings of one review to the owner in one brief, never one call per finding. At most 2 cycles; after that, escalate to the human. Hooks enforce this: a third fix brief is denied, and the run cannot end with unreviewed code or open findings while cycles remain.
+8. **Closing:** run `python3 tools/dod_check.py --base <base> --run <slug>` for the checkable items of `shared/definition-of-done.md` (tests, docs, CHANGELOG, open findings, precheck), judge the rest yourself, and deliver the final report.
 
 ## Task sizing
 Pick the smallest size whose conditions all hold. Each agent call costs a fresh context, so the cap is a budget, not a target.

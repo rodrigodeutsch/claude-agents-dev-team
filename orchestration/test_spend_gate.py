@@ -1,105 +1,107 @@
+"""Run with: python -m unittest discover orchestration"""
 import asyncio
 import json
+import os
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 
+from bash_policy import check as bash_check
 from loader import load_all
-from mcp_config import load_mcp, resolve
-from spend_gate import check, sdk_hook
+from spend_gate import calls, check, load_tools, sdk_hook
 
 HERE = Path(__file__).resolve().parent
-SERVERS = {"meta-ads": {"read_tools": ["get_*", "*insights*"], "config": {}},
-           "ga4": {"read_tools": ["*"], "config": {}}}
-WRITER = {"servers": ["meta-ads"], "write": True}
-READER = {"servers": ["meta-ads", "ga4"], "write": False}
+TOOLS = load_tools()
 
 
-class CheckTest(unittest.TestCase):
-    def test_reads_allowed(self):
-        self.assertIsNone(check("ads-manager", "mcp__meta-ads__get_campaigns", WRITER, SERVERS, False))
-        self.assertIsNone(check("growth-analyst", "mcp__meta-ads__get_account_insights", READER, SERVERS, False))
-        self.assertIsNone(check("growth-analyst", "mcp__ga4__run_report", READER, SERVERS, False))
+class SpendGateTest(unittest.TestCase):
+    def test_reads_are_allowed_for_everyone(self):
+        for agent in (None, "ads-manager", "backend-dev"):
+            self.assertIsNone(check(agent, "python3 tools/meta_ads.py insights --since 2026-12-01 --until 2026-12-07", TOOLS, False))
+            self.assertIsNone(check(agent, "python3 tools/google_ads.py plan gtm/campaigns/x.yaml", TOOLS, False))
+            self.assertIsNone(check(agent, "python3 tools/ga4.py report --since a --until b --metric sessions", TOOLS, False))
+            self.assertIsNone(check(agent, "python3 tools/meta_ads.py --help", TOOLS, False))
 
-    def test_writes_need_allow_spend_and_mcp_write(self):
-        tool = "mcp__meta-ads__create_campaign"
-        self.assertIn("--allow-spend", check("ads-manager", tool, WRITER, SERVERS, False))
-        self.assertIsNone(check("ads-manager", tool, WRITER, SERVERS, True))
-        self.assertIn("read-only", check("growth-analyst", tool, READER, SERVERS, True))
+    def test_writes_need_the_orchestrator_and_allow_spend(self):
+        cmd = "python3 tools/meta_ads.py apply gtm/campaigns/x.yaml"
+        self.assertIn("--allow-spend", check(None, cmd, TOOLS, False))
+        self.assertIsNone(check(None, cmd, TOOLS, True))
+        self.assertIsNone(check("orchestrator", cmd, TOOLS, True))
+        self.assertIn("only the orchestrator", check("ads-manager", cmd, TOOLS, True))
 
-    def test_unlisted_server_and_session_denied(self):
-        self.assertIsNotNone(check("ads-manager", "mcp__ga4__run_report", WRITER, SERVERS, True))
-        self.assertIsNotNone(check(None, "mcp__meta-ads__get_campaigns", None, SERVERS, True))
-
-    def test_other_tools_untouched(self):
-        self.assertIsNone(check("ads-manager", "Write", WRITER, SERVERS, False))
-        self.assertIsNone(check("ads-manager", "mcp__slack__post_message", WRITER, SERVERS, False))
+    def test_unknown_subcommands_and_disguises_fail_closed(self):
+        for cmd in ["python3 tools/meta_ads.py delete 123", "python3 tools/google_ads.py mutate x",
+                    "TEAM_ALLOW_SPEND=1 python3 tools/meta_ads.py apply x.yaml",
+                    "cd . && python3 ./tools/google_ads.py apply x.yaml",
+                    "python3 /repo/tools/meta_ads.py apply x.yaml"]:
+            self.assertIsNotNone(check("backend-dev", cmd, TOOLS, True), cmd)
+        self.assertEqual(calls("python3 tools/run_status.py x", TOOLS), [])  # not gated
+        self.assertIsNone(check("backend-dev", "pytest apps/api", TOOLS, False))
 
     def test_sdk_hook(self):
-        hook = sdk_hook({"ads-manager": WRITER}, SERVERS, allow_spend=False)
-        def run(tool):
-            return asyncio.run(hook({"tool_name": tool, "agent_type": "ads-manager"}, "id", None))
-        self.assertEqual(run("mcp__meta-ads__get_ads"), {})
-        self.assertEqual(run("mcp__meta-ads__update_budget")["hookSpecificOutput"]["permissionDecision"], "deny")
+        hook = sdk_hook(TOOLS, allow_spend=False)
+        def run(command, agent=None):
+            data = {"tool_name": "Bash", "tool_input": {"command": command}}
+            if agent:
+                data["agent_type"] = agent
+            return asyncio.run(hook(data, "id", None))
+        self.assertEqual(run("python3 tools/meta_ads.py campaigns"), {})
+        self.assertEqual(run("python3 tools/meta_ads.py apply x.yaml")["hookSpecificOutput"]["permissionDecision"], "deny")
 
     def test_command_hook(self):
-        def run(agent, tool, env=None):
-            payload = json.dumps({"tool_name": tool})
-            return subprocess.run([sys.executable, str(HERE / "spend_gate.py"), agent], input=payload,
-                                  text=True, capture_output=True, env={**(env or {}), "PATH": ""}).returncode
-        self.assertEqual(run("ads-manager", "mcp__meta-ads__get_campaigns"), 0)
-        self.assertEqual(run("ads-manager", "mcp__meta-ads__create_campaign"), 2)
-        self.assertEqual(run("ads-manager", "mcp__meta-ads__create_campaign", {"TEAM_ALLOW_SPEND": "1"}), 0)
-        self.assertEqual(run("growth-analyst", "mcp__meta-ads__create_campaign", {"TEAM_ALLOW_SPEND": "1"}), 2)
-        self.assertEqual(run("no-such-agent", "mcp__meta-ads__get_campaigns"), 2)  # fails closed
+        def run(command, agent=None, extra_env=None, argv=()):
+            payload = {"tool_name": "Bash", "tool_input": {"command": command}}
+            if agent:
+                payload["agent_type"] = agent
+            env = {**os.environ, "TEAM_ALLOW_SPEND": "0", **(extra_env or {})}
+            return subprocess.run([sys.executable, str(HERE / "spend_gate.py"), *argv], input=json.dumps(payload),
+                                  text=True, capture_output=True, env=env).returncode
+        apply = "python3 tools/google_ads.py apply gtm/campaigns/x.yaml"
+        self.assertEqual(run("python3 tools/google_ads.py campaigns"), 0)
+        self.assertEqual(run(apply), 2)
+        self.assertEqual(run(apply, extra_env={"TEAM_ALLOW_SPEND": "1"}), 0)
+        self.assertEqual(run(apply, agent="ads-manager", extra_env={"TEAM_ALLOW_SPEND": "1"}), 2)
+        self.assertEqual(run(apply, extra_env={"TEAM_ALLOW_SPEND": "1"}, argv=["ads-manager"]), 2)
+
+    def test_tools_config_validation(self):
+        with tempfile.TemporaryDirectory() as d:
+            for bad in ["tools: {meta_ads.py: {reads: []}}", "tools: {nope.py: {reads: [x]}}",
+                        "tools: {tools/meta_ads.py: {reads: [x]}}"]:
+                path = Path(d) / "tools.yaml"
+                path.write_text(bad)
+                with self.assertRaises(ValueError, msg=bad):
+                    load_tools(path)
 
 
-class ConfigTest(unittest.TestCase):
-    def test_repo_config(self):
-        servers = load_mcp()
-        self.assertTrue({"meta-ads", "google-ads", "ga4"} <= set(servers))
+class AgentWiringTest(unittest.TestCase):
+    def test_subagents_may_only_read_with_the_ads_scripts(self):
         agents = load_all(with_root=False)
-        writers = {n for n, a in agents.items() if a["mcp_write"]}
-        self.assertEqual(writers, {"ads-manager"})
-        self.assertFalse(agents["growth-analyst"]["mcp_write"])
+        allow = agents["ads-manager"]["bash_allow"]
+        self.assertIsNone(bash_check("python3 tools/meta_ads.py plan gtm/campaigns/launch.yaml", allow))
+        self.assertIsNotNone(bash_check("python3 tools/meta_ads.py apply gtm/campaigns/launch.yaml", allow))
+        self.assertNotIn("Bash", agents["growth-analyst"]["tools"])  # numbers come in the brief's inputs
 
-    def test_google_ads_writes_are_not_reads(self):
-        servers = {"google-ads": load_mcp()["google-ads"]}
-        policy = {"servers": ["google-ads"], "write": True}
-        def denied(tool):
-            return check("ads-manager", f"mcp__google-ads__{tool}", policy, servers, False) is not None
-        self.assertFalse(denied("search_search"))
-        self.assertFalse(denied("metadata_get_resource_metadata"))
-        self.assertTrue(denied("assets_create_asset"))
-        self.assertTrue(denied("labels_manage_labels"))
+    def test_mcp_keys_are_rejected(self):
+        import loader
+        with self.assertRaisesRegex(ValueError, "mcp_servers"):
+            loader._limits("x", {"tools": [], "mcp_servers": ["meta-ads"]})
 
-    def test_rejects_bad_files(self):
-        bad = ["servers: {Meta__Ads: {read_tools: ['*'], config: {type: http, url: x}}}",
-               "servers: {meta: {read_tools: [], config: {type: http, url: x}}}",
-               "servers: {meta: {read_tools: ['*'], config: {type: stdio}}}",
-               "servers: {meta: {read_tools: ['*'], config: {type: http}}}"]
-        for text in bad:
-            with tempfile.TemporaryDirectory() as d:
-                path = Path(d) / "mcp.yaml"
-                path.write_text(text, encoding="utf-8")
-                with self.assertRaises(ValueError, msg=text):
-                    load_mcp(path)
-
-    def test_resolve_expands_and_skips_unset(self):
-        servers = {"a": {"config": {"type": "http", "url": "u", "headers": {"X": "Bearer ${TOK}"}}},
-                   "b": {"config": {"type": "stdio", "command": "c", "env": {"K": "${MISSING}"}}}}
-        ready, missing = resolve(["a", "b"], {"TOK": "t"}, servers)
-        self.assertEqual(ready["a"]["headers"]["X"], "Bearer t")
-        self.assertEqual(missing, {"b": ["MISSING"]})
-
-    def test_native_export_has_servers_and_gate(self):
+    def test_native_export_adds_the_gate(self):
         from export_native import frontmatter
         fm = frontmatter(load_all(with_root=False)["ads-manager"])
-        self.assertIn("mcp__meta-ads__*", fm["tools"])
-        self.assertIn("${META_ADS_ACCESS_TOKEN}", json.dumps(fm["mcpServers"]))
         self.assertIn("spend_gate.py", json.dumps(fm["hooks"]))
+        self.assertNotIn("mcp", json.dumps(fm))
+
+    def test_runner_sets_the_second_lock(self):
+        try:
+            from runner import build_options
+            import claude_agent_sdk  # noqa: F401
+        except ImportError:
+            self.skipTest("claude_agent_sdk not installed")
+        self.assertEqual(build_options().env["TEAM_ALLOW_SPEND"], "0")
+        self.assertEqual(build_options(allow_spend=True).env["TEAM_ALLOW_SPEND"], "1")
 
 
 if __name__ == "__main__":

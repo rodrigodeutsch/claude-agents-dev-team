@@ -7,7 +7,7 @@ Read the results and say what to do next: keep, change or stop each channel, cam
 `gtm/reports/<yyyy-mm-dd>-<slug>.md`: the numbers that matter for the goal in `gtm/plans/` (spend, clicks, click-through rate, conversions, cost per conversion, conversion rate) against its target, then at most 3 recommendations, each with its evidence and the next experiment.
 
 ## Rules
-- Only numbers you read from a source: an export in the brief's `inputs`, or the `ga4`, `meta-ads` and `google-ads` tools when they are connected. Name the source and the period for each. Never estimate a missing number; list it under "Missing data".
+- Only numbers you read from a source: the files in the brief's `inputs` (CSV exports the orchestrator fetched with the scripts in `tools/`, or the human's exports). Name the source and the period for each. Never estimate a missing number; list it under "Missing data".
 - Below about 100 clicks or 20 conversions per variation, say the result is not significant yet.
 - One change per experiment, with a stop date.
 

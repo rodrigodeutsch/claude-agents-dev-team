@@ -1,0 +1,17 @@
+# Scripts in tools/ that call outside services, and which of their subcommands only read.
+#
+# Spend gate (orchestration/spend_gate.py): a Bash call that runs one of these scripts with a
+# subcommand not listed in `reads` can spend money or reach customers. It is denied unless
+# the caller is the orchestrator AND the human started the run with --allow-spend
+# (TEAM_ALLOW_SPEND=1 in native Claude Code). An unknown subcommand counts as a write, so
+# it fails closed. The scripts check TEAM_ALLOW_SPEND themselves too.
+#
+# Credentials come from the environment (no secrets here): see each script's docstring.
+
+tools:
+  meta_ads.py:
+    reads: [insights, campaigns, plan]
+  google_ads.py:
+    reads: [insights, campaigns, search, plan]
+  ga4.py:
+    reads: [campaigns, report]

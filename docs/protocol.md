@@ -26,14 +26,16 @@ Why JSON: briefs and reports are parsed by a program before a model reads them, 
   {"hooks": {
     "PreToolUse": [
       {"matcher": "Agent|Task", "hooks": [{"type": "command", "command": "python3 orchestration/protocol.py hook"}]},
-      {"matcher": "Bash", "hooks": [{"type": "command", "command": "python3 orchestration/bash_policy.py orchestrator"}]}
+      {"matcher": "Bash", "hooks": [
+        {"type": "command", "command": "python3 orchestration/bash_policy.py orchestrator"},
+        {"type": "command", "command": "python3 orchestration/spend_gate.py"}]}
     ],
     "PostToolUse": [{"matcher": "Agent|Task", "hooks": [{"type": "command", "command": "python3 orchestration/run_state.py hook"}]}],
     "SubagentStop": [{"hooks": [{"type": "command", "command": "python3 orchestration/protocol.py hook"}]}]
   }}
   ```
 
-  The `bash_policy.py orchestrator` hook limits the main session's Bash to `python3 tools/*` (subagent calls are skipped there; their own frontmatter hook checks them). The `run_state.py` hook writes the run-state log described below.
+  The `bash_policy.py orchestrator` hook limits the main session's Bash to `python3 tools/*` (subagent calls are skipped there; their own frontmatter hook checks them). The `run_state.py` hook writes the run-state log described below. The `spend_gate.py` hook denies the `tools/` subcommands that spend money (`config/tools.yaml`) unless the caller is the main session and `TEAM_ALLOW_SPEND=1` is set.
 
 ## Run state
 

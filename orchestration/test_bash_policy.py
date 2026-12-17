@@ -86,6 +86,41 @@ class HookTest(unittest.TestCase):
         self.assertEqual(run("backend-dev", "git push --force"), 2)  # deny-list
 
 
+class OrchestratorPolicyTest(unittest.TestCase):
+    """The orchestrator may run only the scripts in tools/."""
+
+    def setUp(self):
+        self.allow = load_all(with_root=False)["orchestrator"]["bash_allow"]
+
+    def test_tools_only(self):
+        self.assertEqual(self.allow, ["python3 tools/*"])
+        self.assertIsNone(check("python3 tools/run_status.py csv-export", self.allow))
+        for cmd in ["python3 orchestration/main.py x", "python3 -c 'print(1)'", "rm -rf docs",
+                    "python3 tools/../orchestration/main.py", "python3 tools/x.py ../../etc/passwd",
+                    "python3 tools/x.py > out", "python3 tools/x.py; rm -rf ."]:
+            self.assertIsNotNone(check(cmd, self.allow), cmd)
+
+    def test_sdk_hook_checks_calls_without_agent_type_as_orchestrator(self):
+        hook = sdk_hook({"orchestrator": self.allow})
+        def run(command, agent=None):
+            data = {"tool_name": "Bash", "tool_input": {"command": command}}
+            if agent:
+                data["agent_type"] = agent
+            return asyncio.run(hook(data, "id", None))
+        self.assertEqual(run("python3 tools/run_status.py x"), {})
+        self.assertEqual(run("git push")["hookSpecificOutput"]["permissionDecision"], "deny")
+        self.assertEqual(run("git push", agent="backend-dev"), {})  # not the orchestrator's policy
+
+    def test_native_hook_skips_subagent_calls(self):
+        def run(payload):
+            return subprocess.run([sys.executable, str(HERE / "bash_policy.py"), "orchestrator"],
+                                  input=json.dumps(payload), text=True, capture_output=True).returncode
+        self.assertEqual(run({"tool_name": "Bash", "tool_input": {"command": "python3 tools/x.py"}}), 0)
+        self.assertEqual(run({"tool_name": "Bash", "tool_input": {"command": "pytest"}}), 2)
+        self.assertEqual(run({"tool_name": "Bash", "tool_input": {"command": "pytest"},
+                              "agent_type": "backend-dev"}), 0)
+
+
 class ConfigTest(unittest.TestCase):
     def test_every_agent_has_limits(self):
         for name, a in load_all(with_root=False).items():

@@ -48,5 +48,7 @@ Agents do not share context. The source of truth is the files:
 | tech-writer | `docs/`, `README.md`, `CHANGELOG.md`; in POC mode only `poc/<slug>/README.md` |
 | code-reviewer, security-reviewer, debugger | nothing (read-only) |
 
+No agent edits `tools/` (deterministic scripts) or `orchestration/`: people maintain them. The orchestrator runs the scripts in `tools/`; a subagent runs one only when its `bash_allow` names it.
+
 ## Subagent response format
 @shared/output-formats.md

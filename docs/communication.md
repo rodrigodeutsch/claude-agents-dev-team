@@ -7,7 +7,7 @@ The README has the overview diagram; this page has the details.
 - **Down (orchestrator to subagent):** a JSON delegation brief (`shared/delegation-brief.md`, schema `shared/schemas/brief.schema.json`) that points at artifact paths instead of pasting content.
 - **Up (subagent to orchestrator):** a JSON report (`shared/output-formats.md`, schema `shared/schemas/report.schema.json`) with `task`, `status`, `artifacts`, `checks`, `findings`, `open_questions` and `next`. Hooks validate both messages at runtime (see `docs/protocol.md`).
 
-Everything else lives in files. Specs, contracts, designs and ADRs carry the work between agents, and `docs/runs/<slug>/status.md` carries the run state, so the orchestrator can resume without relying on its own context.
+Everything else lives in files. Specs, contracts, designs and ADRs carry the work between agents, and `docs/runs/<slug>/status.md` carries the run state, so the orchestrator can resume without relying on its own context. Its task table and `tasks.json` are written by a hook (`orchestration/run_state.py`), not by the orchestrator.
 
 ## 1. Topology
 
@@ -55,7 +55,7 @@ flowchart TB
     FILES -- "read via paths in brief" --> AGENTS
 ```
 
-The orchestrator only writes `status.md` and the final report. Which agent may write which folder is fixed by the ownership table in the root `CLAUDE.md`. Reviewers (`code-reviewer`, `security-reviewer`) and the `debugger` only read. The on-demand go-to-market agents (`gtm-strategist`, `market-researcher`, `copywriter`, `growth-analyst`) follow the same hub-and-spoke rules and write only under `gtm/` (see `workflows/gtm.md`).
+The orchestrator only writes the judgment parts of `status.md` (phase, gates, rulings, risks) and the final report, and runs the deterministic scripts in `tools/`. Which agent may write which folder is fixed by the ownership table in the root `CLAUDE.md`. Reviewers (`code-reviewer`, `security-reviewer`) and the `debugger` only read. The on-demand go-to-market agents (`gtm-strategist`, `market-researcher`, `copywriter`, `growth-analyst`) follow the same hub-and-spoke rules and write only under `gtm/` (see `workflows/gtm.md`).
 
 ## 2. One delegation round trip
 
@@ -63,17 +63,17 @@ The orchestrator only writes `status.md` and the final report. Which agent may w
 sequenceDiagram
     autonumber
     participant O as orchestrator
-    participant ST as status.md
+    participant ST as status.md (hook)
     participant A as subagent
     participant F as artifacts
 
-    O->>ST: record task as in progress
     O->>A: JSON brief {v, run, task, to, goal, context, inputs, outputs, write, limits, done_when, budget}
     A->>F: read spec, contract, design
     A->>F: write files inside its own scope
     A-->>O: JSON report {v, task, status, summary, artifacts, checks, findings, open_questions, next}
+    A-->>ST: run_state.py hook adds the row (task, status, findings, artifacts)
     alt status = done
-        O->>ST: mark done, list artifacts
+        O->>O: next phase or gate
     else status = needs_input
         O->>O: resolve with another agent or ask the human (never guess)
     else blocker or major findings

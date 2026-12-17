@@ -24,10 +24,20 @@ Why JSON: briefs and reports are parsed by a program before a model reads them, 
 
   ```json
   {"hooks": {
-    "PreToolUse": [{"matcher": "Agent|Task", "hooks": [{"type": "command", "command": "python3 orchestration/protocol.py hook"}]}],
+    "PreToolUse": [
+      {"matcher": "Agent|Task", "hooks": [{"type": "command", "command": "python3 orchestration/protocol.py hook"}]},
+      {"matcher": "Bash", "hooks": [{"type": "command", "command": "python3 orchestration/bash_policy.py orchestrator"}]}
+    ],
+    "PostToolUse": [{"matcher": "Agent|Task", "hooks": [{"type": "command", "command": "python3 orchestration/run_state.py hook"}]}],
     "SubagentStop": [{"hooks": [{"type": "command", "command": "python3 orchestration/protocol.py hook"}]}]
   }}
   ```
+
+  The `bash_policy.py orchestrator` hook limits the main session's Bash to `python3 tools/*` (subagent calls are skipped there; their own frontmatter hook checks them). The `run_state.py` hook writes the run-state log described below.
+
+## Run state
+
+`orchestration/run_state.py` turns every Agent call's brief and report into one row of `docs/runs/<slug>/tasks.json` (task, agent, goal, status, artifacts, findings by severity, failed checks, and whether the brief carried `findings`, i.e. a fix-loop call), and re-renders the "Agents invoked" table in `status.md` from it. It writes only when the orchestrator has created `status.md` (standard and large runs), never blocks a call, and leaves the rest of `status.md` (phase, gates, rulings, risks) to the orchestrator. `python3 tools/run_status.py <slug>` prints the compact state for resuming a run.
 - **By hand**: `python orchestration/protocol.py brief|report FILE` (use `-` for stdin).
 - **Tests**: `python -m unittest discover orchestration` also checks that the examples in the two prompt docs validate, so docs and schemas can't drift apart.
 

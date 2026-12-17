@@ -1,4 +1,4 @@
-"""Guards every subagent's Bash tool.
+"""Guards the Bash tool of every agent that has it, the orchestrator included.
 
 Two layers:
 - A deny-list that applies to every agent with Bash, implementers included:
@@ -6,17 +6,21 @@ Two layers:
   `push --force`, `reset --hard`, `clean -f`, hook path overrides). It searches
   the whole command, so chaining does not get around it.
 - An optional allow-list, `bash_allow` in the agent's config.yaml, that restricts
-  the agent to the listed commands (the reviewers and the debugger use it).
+  the agent to the listed commands (the reviewers, the debugger, and the
+  orchestrator, which may only run the scripts in tools/).
 
 Neither the SDK's `tools` list nor a subagent's `tools` frontmatter accepts
 patterns like `Bash(git diff *)`: listing Bash grants all of Bash. So the
 allow-list is enforced with a PreToolUse hook:
 
 - main.py registers `sdk_hook` on the orchestrator session; it sees every
-  subagent's tool calls with `agent_type` set to the subagent's name.
+  subagent's tool calls with `agent_type` set to the subagent's name, and the
+  orchestrator's own calls without it (checked as `orchestrator`).
 - export_native.py puts this file as a command hook in the subagent's
   frontmatter: `python3 orchestration/bash_policy.py <agent>`. It reads the
-  hook JSON on stdin and exits with code 2 to block the command.
+  hook JSON on stdin and exits with code 2 to block the command. For the
+  orchestrator (the main session), the same command goes in .claude/settings.json
+  with `orchestrator` as the name; it skips subagent calls, which carry their own hook.
 
 Allow-list pattern syntax follows Claude Code permission rules: `*` matches any text, and
 a trailing " *" also matches the bare command (`git diff *` matches `git diff`).
@@ -43,8 +47,13 @@ DENY = [
     (re.compile(r"core\.hooksPath"), "overriding core.hooksPath skips the repository's git hooks"),
     (re.compile(r"(^|\s)HUSKY=0\b"), "HUSKY=0 skips the repository's git hooks"),
 ]
+# A parent-directory step would let "python3 tools/*" reach any script in the repository.
+PARENT_DIR = re.compile(r"(^|[\s/=])\.\.(/|\s|$)")
 # Flags that turn an allowed read-only tool into one that writes files.
 WRITE_FLAGS = re.compile(r"(^|\s)--(output|fix|fix-dry-run|write|autofix)(=|\s|$)")
+
+
+ORCHESTRATOR = "orchestrator"
 
 
 def _to_regex(pattern: str) -> re.Pattern:
@@ -68,6 +77,8 @@ def check(command: str, allow: list[str] | None) -> str | None:
         return None
     if SHELL_META.search(cmd):
         return "chaining, pipes, redirects and substitutions are not allowed; run one command at a time"
+    if PARENT_DIR.search(cmd):
+        return "'..' in a path is not allowed for this agent; name the file from the repository root"
     if WRITE_FLAGS.search(cmd):
         return "flags that write files (--output, --fix, --write) are not allowed for this agent"
     if any(_to_regex(p).match(cmd) for p in allow):
@@ -78,10 +89,11 @@ def check(command: str, allow: list[str] | None) -> str | None:
 def sdk_hook(policies: dict[str, list[str] | None]):
     """Build an Agent SDK PreToolUse callback for {agent_name: bash_allow or None}.
 
-    List every subagent that has Bash: None means deny-list only."""
+    List every subagent that has Bash: None means deny-list only. The orchestrator's own
+    calls carry no agent_type; they are checked under the name `orchestrator`."""
 
     async def hook(input_data, tool_use_id, context):
-        agent = input_data.get("agent_type")
+        agent = input_data.get("agent_type") or ORCHESTRATOR
         if input_data.get("tool_name") != "Bash" or agent not in policies:
             return {}
         reason = check(input_data.get("tool_input", {}).get("command", ""), policies[agent])
@@ -113,6 +125,8 @@ def main(argv: list[str]) -> int:
         return 2
     if data.get("tool_name") != "Bash":
         return 0
+    if argv[1] == ORCHESTRATOR and data.get("agent_type"):
+        return 0  # a subagent's call: its own frontmatter hook checks it
     reason = check(data.get("tool_input", {}).get("command", ""), allow)
     if reason is None:
         return 0

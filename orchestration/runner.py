@@ -14,6 +14,7 @@ from loader import (BASE, active_agents, apply_poc, apply_profile, load_orchestr
                     model_overrides, poc_specialist, poc_writer, profile_name, with_from_env)
 from mcp_config import load_mcp, resolve
 from protocol import sdk_hooks
+from run_state import RunLog
 
 # The subagent tool was called "Task" in older Claude Code versions.
 AGENT_TOOL_NAMES = {"Agent", "Task"}
@@ -172,7 +173,7 @@ def build_options(cwd: Path = BASE, mode: str = "with-approval", max_turns: int 
                   request: str | None = None, with_agents: list[str] | None = None,
                   allow_spend: bool = False):
     """The only place a run's SDK options are built: always the orchestrator, with its
-    subagents, the protocol hooks and the optional limits."""
+    subagents, the protocol and run-state hooks and the optional limits."""
     from claude_agent_sdk import AgentDefinition, ClaudeAgentOptions, HookMatcher
     from bash_policy import sdk_hook
     import spend_gate
@@ -194,10 +195,14 @@ def build_options(cwd: Path = BASE, mode: str = "with-approval", max_turns: int 
     }
     # `tools` cannot hold patterns like Bash(git diff *), so the Bash deny-list
     # (every agent with Bash) and the per-agent allow-lists are enforced by a
-    # session hook that also sees subagent calls.
+    # session hook that also sees subagent calls. The orchestrator's own Bash is
+    # limited to the scripts in tools/ (its bash_allow).
     policies = {n: a["bash_allow"] for n, a in subagents.items() if "Bash" in a["tools"]}
-    # JSON brief/report protocol (docs/protocol.md), then the optional limits.
-    hooks = sdk_hooks()
+    if "Bash" in orch["tools"]:
+        policies["orchestrator"] = orch["bash_allow"]
+    # JSON brief/report protocol (docs/protocol.md), the run-state log
+    # (docs/runs/<slug>/tasks.json and the status.md table), then the optional limits.
+    hooks = {**sdk_hooks(), **RunLog(cwd).sdk_hooks()}
     pre_tool = hooks["PreToolUse"]
     if policies:
         pre_tool.append(HookMatcher(matcher="Bash", hooks=[sdk_hook(policies)]))

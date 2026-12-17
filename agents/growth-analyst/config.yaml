@@ -2,6 +2,7 @@ model: haiku
 tools: [Read, Grep, Glob, Write]
 description: "Reads campaign and product results against the plan's goal and says what to keep, change or stop. Read-only on every tool. Use in workflows/gtm.md for results and reports."
 max_turns: 20
-# No API access: the orchestrator fetches the numbers with tools/ (meta_ads.py, google_ads.py,
-# ga4.py insights) and passes the CSV files in the brief's `inputs`.
+# No API access and no Bash: the orchestrator fetches the numbers and computes the metrics with
+# tools/ (meta_ads.py, google_ads.py, ga4.py, gtm_metrics.py) and passes the files in `inputs`.
+# This agent only writes the recommendations.
 on_demand: [marketing, go-to-market, gtm, campaign, advertising, ads, conversion rate, funnel, ga4, cac, roas]
